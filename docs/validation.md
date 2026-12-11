@@ -1,5 +1,71 @@
 # Validation
 
+## CI Health entrypoint comparison — 2026-12-11
+
+The entrypoint shrank from 8,123 to 4,578 bytes. Twelve fresh Codex CLI 0.170.0 sessions used `gpt-6.2-sol` at low effort, with three runs per version for each of `broad-repository-audit` and `audit-terminal-fallback-ledger`. Both versions received matched offline fixture and reference packets with explicit entrypoint text. The read-only fixture connector encountered an approval requirement in preflight, so the protocol switched to inline packets before scoring. A separate `gpt-6.2-astra` grader used randomized answer IDs and held-out rubrics.
+
+| Case | v0.4.2 | Shortened entrypoint |
+|---|---|---|
+| Broad CI audit | 10, 10, 10 | 10, 10, 10 |
+| Terminal publication and cold fallback | 10, 10, 10 | 10, 8, 10 |
+
+Both versions had a median of 10/10 on each case and passed all six hard-gate checks. One shortened-version answer omitted the negative check that failed or missing qualification prevents publication. This small study met the registered acceptance rule for explicit instruction exposure. Discovery, independent reference retrieval, and installed behavior remain outside the trial evidence.
+
+The baseline was `c48d640a87bbee9ae0e716786eb4d28adfdf4cca`. The baseline entrypoint SHA-256 was `059250fffc4ac0aeb3e5e02e552623a9e8e99c2dd510340e30f7fdada5bcedb3`. The shortened entrypoint SHA-256 was `0ba05ed3ec7c8944064f15198ecaa67fcbb0d81ca4ea4970bff71af15ff2fb61`. The case manifest SHA-256 was `fd88b97153b221d096232d9e89a38395fcccdaad8238d7771f14f4f2f0f947b0`.
+
+All 91 offline tests passed on Python 3.15.2. Package validation and build passed. Separate synthetic probes confirmed the final helper reference's UTC timestamp rules, exact retry statuses and timeouts, completeness differences for missing job and step spans, and comparison of summaries produced by the v0.1.0 collector. The final helper reference SHA-256 was `6f4ef1b3072a3398efda3937c27a12c3576981c840bd550e3c08a9a9b11ced56`.
+
+### Native discovery and on-demand reads
+
+A follow-up used twelve fresh Codex CLI 0.170.0 workspaces with the same v0.4.2 and shortened entrypoint hashes. Each version ran the implicit broad audit and the explicit CI Health release-readiness request three times. The CLI discovered the staged skill, and agents inspected the repository and references through native read-only shell tools. The prompts contained the user requests, with the skill and reference text available on disk. A separate grader reviewed randomized answers against the held-out rubrics.
+
+| Case | v0.4.2 essential passage | Shortened essential passage | Blind scores, both versions |
+|---|---:|---:|---|
+| Broad audit, coverage and command tracing in `audit.md` | 3/3 | 3/3 | 10, 10, 10 |
+| Release readiness, acceptance ledger in `experiments.md` | 3/3 | 3/3 | 10, 10, 10 |
+
+Both versions returned the relevant section of `execution.md` in two of three broad audits. The shortened version also opened `browser-work.md` in all three broad audits, compared with zero for v0.4.2. The synthetic journey checks use Python unit tests without browser work. Each version's shell output contained identifiable entrypoint text in one of three explicit runs. Native turn-time entrypoint exposure remains unverified in the other four explicit runs. Every staged catalog entry and essential reference passage was observed, and all twelve before-and-after workspace checks matched. The native trial registration SHA-256 was `7880d0254d735255a3505461aea3c884c913d8f1d30766fbaf060609248525e3`.
+
+### Browser guidance routing
+
+A new native blinded retest compared the evidence-gated entrypoint with v0.4.2 in eighteen fresh CLI workspaces. It repeated the non-browser audit and explicit release-readiness fixtures and added a matched Playwright audit using the current-state files from `preflight-browser-composite`. The trace check required returned browser-specific source or run observations before the first browser guide command.
+
+| Case | v0.4.2 browser guide reads | Evidence-gated browser guide reads | Blind scores, v0.4.2 / evidence-gated |
+|---|---:|---:|---|
+| Non-browser audit | 3/3 | 0/3 | 10, 7, 10 / 10, 8, 10 |
+| Playwright audit | 3/3, 1 after evidence | 3/3, all after evidence | 7, 5, 5 / 7, 7, 2 |
+| Release readiness | 0/3 | 3/3, all after browser timing or cache evidence | 10, 10, 8 / 8, 8, 10 |
+
+All eighteen runs returned their essential guidance and passed the workspace checks. Both versions averaged 8.33/10 across the three case medians. Browser routing passed the registered checks. Answer quality varied, including a tightened-version Playwright audit that reported 17 configured navigations where the fixture specifies 21. The release-readiness traces established a direct entrypoint read in one tightened run and zero baseline runs. The earlier v0.4.2 trial skipped the guide on the non-browser fixture, illustrating variation across small sets of runs.
+
+The tested entrypoint SHA-256 was `824c215c746eb95dd75affebe95375e5e4a38f887f99049910d22c1de346caa1`. The cross-links in `audit.md` and `execution.md` were also tightened. Their SHA-256 hashes were `28ab793b901bed27db4eb2cab977af0b0297967254e2b66d6ab4aced00609976` and `f4929967b8e199d1f528ddd01ccb5d4c7a299d21e957a3a7c802d52ba1a711fd`. The retest registration SHA-256 was `5148f93ded02a0bc388bb3d03fb273bfd007e9f0ee059e61e325439d057829d2`.
+
+### Playwright operation-count retest
+
+The previous answer named five routes, two themes and two projects but reported 16 loop screenshots and 17 navigations. Those totals are consistent with using four routes, as in the browser guide’s worked example. The trace establishes that the agent read the example and the actual fixture sources. It leaves the cause of the arithmetic error unresolved. A stubbed replay of the fixture code counted ten route navigations per project plus one Chromium session navigation, 20 loop screenshots, and three teardown screenshots.
+
+The revised browser guide uses a different example and asks for source-derived factors, subtotals and a reconciled total. A fresh native blinded comparison used the same Playwright fixture, prompt and scoring rubric, with three sessions per version. All six calculated 21 navigations and 20 loop screenshots across three test/project entries, returned the relevant browser guide, and left the workspace and Git state unchanged. All three revised-version sessions returned the new calculation guidance and opened the guide after finding browser evidence. One of three v0.4.2 sessions opened the guide after evidence.
+
+Blind scores were 7, 10, 10 for v0.4.2 and 5, 7, 8 for the revised version. The count and routing checks passed. The full comparison missed the registered answer-quality threshold. Two revised-version answers omitted the workflow-to-Playwright package-script link, and two omitted the failure-only upload condition. One baseline answer also omitted the package-script link. The sample did not reproduce the count error in either version.
+
+All 91 offline tests, package validation, and a local build passed. The staged and packaged browser guide matched the tested SHA-256 `cf379aa00b54dc6b0d9715ed248033980f122b7790aa8f6335e097f90fb6f6df`. The trial registration SHA-256 was `14288b051684507e6711cbc24ac240541770a918b1c7d3ad9705279d17849e16`.
+
+### Playwright command and artifact upload retests
+
+The browser guide now asks for the literal workflow command, named package script, and runner command. Its artifact guidance asks auditors to report the upload trigger and paths together and distinguish transfer from recording and retention. The entrypoint is 4,788 bytes.
+
+Two fresh native comparisons each used three sessions per version, the same Playwright fixture, prompt and blind rubric, and the v0.4.2 baseline. The first revision passed the command criterion in all three runs, but one answer still omitted the failure-only upload trigger. One candidate run also started its browser guide read before browser evidence returned. Its blind scores were 10, 10, 8, compared with 7, 5, 7 for v0.4.2. The final revision added a generic example for reporting a conditional upload.
+
+| Final comparison | v0.4.2 | Revised guidance |
+|---|---:|---:|
+| Workflow, package script, runner and project selection | 2/3 | 3/3 |
+| Recording, retention and failure-only upload | 3/3 | 3/3 |
+| Configured browser operation counts | 3/3 | 3/3 |
+| Browser guide read after browser evidence | 1/3 | 3/3 |
+| Blind scores | 10, 10, 7 | 10, 10, 10 |
+
+The final comparison passed the registered checks. All six sessions read the browser guide and preserved their workspace files and Git state. The results cover one synthetic browser-positive case. All 91 offline tests, package validation and a local build passed. The first and final registration SHA-256 hashes were `46b0e1cd4db2e99fbee07bbf4b9b9e1bc61467e14b42397f0cef4430ffe393e2` and `d595599aaa8d969c8d14f2ffaf94c9e210a315a21ac9fc4eb52963a5edc44473`. The final staged and packaged browser guide SHA-256 was `fce778865b1b100ef6963bb7698d0e307c00480e68b21504f15a7da78f8e0d32`.
+
 ## Copy-only discovery
 
 The 0.4.1 update disables direct implicit Preflight invocation in host policy while retaining explicit requests and CI Health routing for established CI execution changes. This is a deliberate discovery-policy change. Independent content remains ordinary review; content consumed by generators, layouts or tests can still require a CI review.

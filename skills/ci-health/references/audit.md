@@ -45,7 +45,7 @@ For each material command family, retain a compact coverage row:
 |---|---|---|---|---|
 | Relevant workflow/lane | Actual command, modes, hooks, child calls | Input cardinality, applicable projects/loops, fixtures, setup/teardown and reporting | Required verdict, deployment or publisher | Source/discovery/profile/run evidence; sampling; unexamined path and next check |
 
-Expand high-demand and critical paths beyond filenames or discovered test totals. Apply actual filters and nested dimensions; sum distinct groups. Use [browser-work.md](browser-work.md) for browser captures, inner loops and lifecycle tails. Configured work is not measured runtime. Reconcile this coverage record before concluding, including material commands no agent traced.
+Expand high-demand and critical paths beyond filenames or discovered test totals. Apply actual filters and nested dimensions, then sum distinct groups. Once the command path or run evidence establishes browser execution or browser-specific setup or diagnostics, use [browser-work.md](browser-work.md) for its inner loops, captures and lifecycle. Report configured work separately from measured runtime. Reconcile this coverage record before concluding, including material commands no agent traced.
 
 ## Delegate and reconcile
 

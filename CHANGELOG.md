@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.3 - 2026-12-11
+
+- Shorten the CI Health audit entrypoint and load browser guidance after identifying browser-specific work.
+- Trace workflow commands through package scripts to browser runners. Reconcile configured navigation and capture counts, and record which outcomes and paths trigger artifact uploads.
+- Align helper documentation with accepted timestamps, retry behavior, missing timing observations, and legacy summary compatibility.
+
 ## 0.4.2 - 2026-11-27
 
 - Lead the README with a realistic CI example and concise, independently copyable prompts for audits, proposed-change reviews, and optimization.

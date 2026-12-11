@@ -13,7 +13,7 @@ Read the relevant group after locating the slow interval. Each row is a hypothes
 | Mobile, signing, scarce hardware, migrations, benchmarks | [E44–E48](#specialized-environments-e44e48) |
 | Tool-specific profiling | [Profiling](#profiling-entry-points) |
 | Permission to omit execution or reuse results | [Selection and reuse](selection-and-reuse.md) |
-| Browser loops, capture/retention, engine installs, readiness or close tails | [Browser work](browser-work.md) |
+| Command, fixture or run evidence shows browser execution, engine setup or browser-specific diagnostics | [Browser work](browser-work.md) |
 
 Keep diagnostic profiling separate from ordinary timing samples. Capture the actual command, tested revision, inventory, toolchain/image, resource limits, cache state, seed, exit status and all attempts. Missing telemetry is unknown, not zero. Compare cold/warm and successful/failed/cancelled work separately without excluding their resource cost.
 
