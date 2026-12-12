@@ -8,7 +8,7 @@ Default to reducing avoidable CI work and improving useful feedback: repeated pr
 
 Investigate a task according to its contribution to the requested outcome. A failed staging cleanup, restore drill, or scheduled check can be consequential operationally without being a priority for CI optimization. Its red status, repetition, or accessible host is insufficient reason to follow it deeply. Note a consequential incidental discovery briefly with evidence and an appropriate follow-up; continue the optimization investigation. Conversely, a costly scheduled regression suite, a required freshness check, or a service failure causing CI retries can belong directly in scope. Classify by effect, not workflow name, trigger, or environment.
 
-Start with workflow/source inspection and representative existing observations. Expand collection only when it can change a decision; a complete fleet census, live-platform audit, or multiweek baseline is not a prerequisite for reporting a source-supported opportunity. Keep collection and analysis proportional to likely impact and the user's requested deliverable. Missing observations remain unknown.
+Start with the [inspection inventory](inspection.md) for the requested audit and any existing observations. Expand measurement when it can change a decision or the deliverable requires it. A source-supported opportunity can be reported without a fleet census or historical baseline. Missing observations remain unknown.
 
 ## Map delivery and clocks
 
@@ -26,7 +26,7 @@ Record UTC endpoints and source identities. Separate prerequisite, dispatch, app
 
 ## Discover consequential work
 
-Identify the relevant event and workflow families, then make a bounded pass across the following optimization questions. Use evidence to choose depth: expensive, frequent, repeated, and critical-path work deserves attention first. Without timings, visible fanout, repeated commands, and nested loops are leads rather than measured rankings.
+Identify the relevant event and workflow families, then apply the following optimization questions across the inventory. Give expensive, frequent, repeated, and critical-path work deeper analysis. Without timings, visible fanout, repeated commands, and nested loops identify promising leads.
 
 | Question | Evidence and reference |
 |---|---|
@@ -47,15 +47,9 @@ For each material command family, retain a compact coverage row:
 
 Expand high-demand and critical paths beyond filenames or discovered test totals. Apply actual filters and nested dimensions, then sum distinct groups. Once the command path or run evidence establishes browser execution or browser-specific setup or diagnostics, use [browser-work.md](browser-work.md) for its inner loops, captures and lifecycle. Report configured work separately from measured runtime. Reconcile this coverage record before concluding, including material commands no agent traced.
 
-## Delegate and reconcile
-
-When using agents, assign concrete optimization questions and command/workflow families, relevant references, evidence boundaries, and expected coverage. An execution assignment needs the execution reference; broad platform ownership alone can encourage unrelated operational investigation. Each agent should identify what it inspected, what it found, and material paths it did not trace.
-
-Reconcile reports before concluding: resolve overlapping ownership, compare repeated work across lanes, and pursue consequential command paths that no agent examined. Delegate only when useful and available; the same reconciliation applies to a solo audit.
-
 ## Finish within the declared scope
 
-Keep a compact coverage record for relevant workflow and command families. Distinguish **examined with findings**, **examined with no supported issue**, **not applicable with a reason**, and **unexamined with a limitation and next step**. State whether evidence is source inspection, observed execution, or controlled measurement, and identify representative sampling. This record describes audit coverage, separately from a finding's suspected/supported/confirmed/resolved status. It need not enumerate unrelated operational systems or every diagnostic hypothesis.
+Close the [inspection inventory](inspection.md#finish-and-report) before giving an overall audit conclusion. Compare shared work across lanes, including across delegated assignments. Identify source inspection, observed execution, and controlled measurements as applicable so the coverage record makes clear what the evidence establishes.
 
 Lead with the most consequential supported opportunities, including changes to the work itself when the evidence warrants them. Describe the latency/demand mechanism, evidence strength, tradeoffs, and first validation. Distinguish work removed, moved to another stage, and completed sooner through more capacity. If the highest-impact lead is unmeasured, identify the smallest evidence collection that would change the priority. Keep incidental operational notes secondary and delimit material unexamined work.
 

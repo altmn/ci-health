@@ -12,7 +12,7 @@ Tie deferred evidence to the exact tested tree or artifact and the next gate, wi
 
 ## Choose the highest-leverage change
 
-Trace the real dependency graph through task wrappers, artifact consumers, test setup, and job results. Inspect frequent and expensive paths and the slowest queue and execution tails. Look for work you can stop doing, requirements you can prove more cheaply, and checks that can finish outside the urgent path. Rank feasible options by expected impact on the target decision, demand, detectable regressions, rollout cost, and reversibility. Trace deeper when it would change the choice. Implement the highest-leverage authorized change supported by the available evidence, including structural changes when the evidence supports them. A static invariant can justify a narrow edit; it cannot establish observed latency or cost.
+Trace the real dependency graph through task wrappers, artifact consumers, test setup, and job results. Use the [inspection inventory](inspection.md) to cover all material paths for the target and prioritize frequent work, expensive work, and the slowest queue and execution tails. Look for work you can stop doing, requirements you can prove more cheaply, and checks that can finish outside the urgent path. Rank feasible options by expected impact on the target decision, demand, detectable regressions, rollout cost, and reversibility. Implement the highest-leverage authorized change supported by the available evidence, including structural changes when the evidence supports them. A static invariant can justify a narrow edit; claiming observed latency or cost requires measurement.
 
 | Observed mechanism | Changes to consider and what to check |
 |---|---|

@@ -28,6 +28,8 @@ Once selected during shipping, finish Preflight before the next origin push, inc
 
 ## Evidence limits
 
+Audit, Optimize, and Preflight each account for the entire requested scope and reconcile inspection evidence before reporting. They use subagents when available and permitted. If material paths remain uninspected, the result is **incomplete inspection** and identifies each gap and what would close it. The same standard applies when CI Health is asked to create, change, or review another skill's completion logic. See [inspection coverage](../skills/ci-health/references/inspection.md).
+
 Physical resource demand and elapsed feedback differ from valid logical test evidence. Missing observations remain unknown. GitHub REST job intervals do not establish exact eligible queue time, checkout identity, required-verdict history, provider charges, or complete calendar-period activity. Run-created cohorts need supplemental ingestion for older runs retried in a period.
 
 Before/after comparisons need compatible workloads and experimental evidence before causal claims. Incomplete captures, unknown rate mappings, failed attempts, and unmet acceptance conditions stay visible. Human review and representative observation remain necessary for required-check, selection, capacity, and production changes. No real-world savings are claimed for this new project.

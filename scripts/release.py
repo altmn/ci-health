@@ -30,7 +30,7 @@ RUNTIME = (
     *(SKILL + "references/" + name + ".md" for name in (
         "audit", "measurement", "helper-schema", "orchestration", "execution",
         "selection-and-reuse", "experiments", "optimization", "bun-ci", "openclaw-case-study",
-        "preflight-impact", "browser-work")),
+        "preflight-impact", "browser-work", "inspection")),
 )
 
 

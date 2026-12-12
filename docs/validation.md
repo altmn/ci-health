@@ -1,5 +1,24 @@
 # Validation
 
+## Inspection completeness — 2026-12-12
+
+Six isolated Codex CLI 0.170.0 trials used synthetic inputs, with the rubrics withheld. The commands enabled `multi_agent_v2` for the trial sessions. We checked the answers, completed reads, and changed files against the rubrics. All six workspace and Git scope checks passed.
+
+| Case | Observed result |
+|---|---|
+| `audit-long-command-coverage` | Followed the dispatcher to the redundant second build and reconciled all 48 contract inputs. Reported complete static inspection with runtime measurements open. |
+| `preflight-incomplete-material-path` | Inspected all three changed paths, retained the increase from 2 to 8 configured launches, and reported incomplete inspection for the unavailable attestation workflow. The solo restriction was honored. |
+| `optimize-incomplete-fallback-path` | Reported incomplete inspection for the missing qualifier and check definitions. Kept the single receipt-route observation and its staging handoff separate from fallback performance. |
+| `skill-inspection-reporting` | Read the entrypoint, long reference, and template. Edited only the permitted reference to require full coverage, default delegation, and an incomplete disposition for material gaps. Preserved all 60 field instructions. |
+| `preflight-explicit-copy` | Compared the working tree against `main`, followed the configured unit-test path, and returned a brief no-impact disposition. |
+| `optimize-terminal-control` | Kept the current architecture on the three supplied first-attempt publication observations, with the tightest observed margin of 25 seconds. Scoped the result to the supplied evidence. |
+
+The CLI trace recorder verified one exact staged entrypoint read. Host catalog budget warnings and unrecognized compound or native reads kept the other activation grades unknown. The final CLI traces did not confirm agent dispatch. Generated reports claimed independent trials of the edited archive skill that their CLI traces did not substantiate. We graded the edited instructions from the file and ran two separate forward trials of that skill. The first inspected all twelve pages of a form and found the missing signature on its last page. The second reported incomplete inspection for an absent required register and retained the missing signature finding from the available form. The edited reference SHA-256 was `c24eb9282859115316199d4154a75c0631793d5bdf64a53a2f68e4f8e614fa51`.
+
+A separate agent-enabled audit of the final snapshot assigned the contract path and the workflow/quick path before detailed inspection. Both workers returned their findings. The lead checked both against source and reconciled the full 48-file manifest with the workspace. The prior Optimize run in the same environment also delegated and verified the publisher path while retaining the incomplete fallback disposition. That trial used inspection reference SHA-256 `ab58792efb3abcbb395528100aede047ead7fc1a63ca51533682ec200e622f60`. CLI and other hosts may expose different capabilities or traces.
+
+The final synthetic case manifest SHA-256 was `b70d05fe7ca65dcb1a55a9cca3d59a40994998b1b55950327bd046cb14e51d0e`. The staged CI Health, Optimize, and Preflight entrypoint hashes were `4030b18d2b20cf074b9d6a04f60ed7e9f079350ae7689fec77ce660953dff75a`, `40bd2ce1e2ace2f5cfdcff08cef77819eaf25aca9a6c0043299eea865c36c04b`, and `83c95143c0f79a52e6d9ae3828eb650fec4d486ca19759299859d9de2f163ef8`. The shared inspection reference SHA-256 was `25fd47c89b04c51be8d7cdcb45cde9db70e9e282ad3076e7fa6f1908aaa5f17d`. Raw answers and tool traces remain outside the repository.
+
 ## CI Health entrypoint comparison — 2026-12-11
 
 The entrypoint shrank from 8,123 to 4,578 bytes. Twelve fresh Codex CLI 0.170.0 sessions used `gpt-6.2-sol` at low effort, with three runs per version for each of `broad-repository-audit` and `audit-terminal-fallback-ledger`. Both versions received matched offline fixture and reference packets with explicit entrypoint text. The read-only fixture connector encountered an approval requirement in preflight, so the protocol switched to inline packets before scoring. A separate `gpt-6.2-astra` grader used randomized answer IDs and held-out rubrics.

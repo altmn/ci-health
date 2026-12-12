@@ -19,6 +19,8 @@ Record the resolved target/base, HEAD, dirty/untracked state, scope exclusions, 
 
 ## Follow the changed work
 
+Use [inspection coverage](../ci-health/references/inspection.md) to account for the whole requested comparison, including when the task involves another skill. Assign inspection work to available subagents before the detailed reads unless the user prohibits delegation. Reconcile every material path before giving a complete disposition. An explicit no-impact copy review can record its scope and evidence in one sentence.
+
 Start with changed hunks and trace only their material CI effects through callers, workflows, task wrappers, package/lifecycle scripts, fixtures, generated inventories, and runner configuration. Workflow files need not change: a route catalog, shared helper, dependency, layout, or source-scanned content can multiply unchanged tests or preparation. Establish the old and new execution path before attributing a concern to the candidate.
 
 Check the relevant mechanisms:
@@ -39,7 +41,7 @@ Default to static inspection and existing local evidence. Use a small targeted c
 
 Each finding needs a changed location, before/after path, concrete impact, evidence, and the smallest useful remedy. Source-derived counts are configured work, not observed executions, timing, or savings. Unknown runtime, resource headroom, and billing remain unknown. Evaluate aggregate demand separately from the slowest valid dependency path. If an existing time target applies, retain its exact endpoint, relevant cold/fallback conditions, remaining margin if known, and the evidence needed to qualify it.
 
-Return scope/candidate, findings, limitations, and an explicit disposition: **no relevant impact**, **no material finding in completed scope**, **supported risk**, **confirmed regression**, or **incomplete inspection**. Keep source-supported material risks visible even when timing is unknown; name the validation/fix/acceptance condition handed to the caller. Added justified coverage or missing telemetry alone is not a regression. A completed static review does not certify a performance target. A confirmed material regression must be resolved or explicitly accepted under the caller's rules before the next push. Supported risks follow those existing rules; advisory complexity does not automatically block. Never summarize incomplete inspection or an unresolved material risk as no material findings. Keep a brief inherited-budget note when relevant, without attributing unchanged cost to the diff.
+Return scope/candidate, findings, limitations, and an explicit disposition: **no relevant impact**, **no material finding in completed scope**, **supported risk**, **confirmed regression**, or **incomplete inspection**. Lead with **incomplete inspection** if any material path remains open, and retain supported findings and their individual statuses. Name the validation/fix/acceptance condition handed to the caller. Added justified coverage or missing telemetry alone is not a regression. A completed static review does not certify a performance target. A confirmed material regression must be resolved or explicitly accepted under the caller's rules before the next push. Supported risks follow those existing rules; advisory complexity does not automatically block. Keep a brief inherited-budget note when relevant, without attributing unchanged cost to the diff.
 
 ## Cooperate with shipping
 

@@ -19,13 +19,13 @@ Keep diagnostic profiling separate from ordinary timing samples. Capture the act
 
 ## Expand material command paths
 
-For expensive, repeated, or critical-path lanes, follow workflow steps through reusable workflows/actions, wrappers, package scripts and applicable lifecycle hooks, generators, runner configuration, loops, and child processes. Stop at an understood execution boundary, not merely a named step. Inspect representative command families and state sampling or inaccessible paths; this does not require running every command.
+Follow each material command family through reusable workflows/actions, wrappers, package scripts and applicable lifecycle hooks, generators, runner configuration, loops, and child processes. Stop at an understood execution boundary. The [inspection inventory](inspection.md) covers every material family. When you sample actual executions, report the sample and any inaccessible paths.
 
 Keep a compact invocation inventory: command and mode, calls per scope/configuration/matrix/loop, preparation, inputs and outputs, intervening mutations, and selected test membership. Count scopes × tool modes × passes where relevant. Source inspection establishes configured call paths and conditional multiplicity; logs/process observations establish actual physical executions. Neither alone measures savings.
 
 Compare preparation separately from the checks that consume it. Distinct diagnostic, graph, platform, or release checks may share unchanged preparation while retaining their own proof. Before proposing build reuse, inspect input changes, output mutation, configuration and consumer requirements between calls. Before claiming duplicate tests, reconcile canonical membership and execution configuration rather than names or file counts alone.
 
-Trace harness time outside test bodies: discovery, fixtures, batch boundaries, process/browser startup, authentication, quota cooldowns, teardown, and reports. Preserve real rate limits and isolation until a compatible alternative is qualified. Compare setup/cache/native rebuild paths across comparable lanes; unexplained differences warrant measurement, not blanket normalization. Use [audit.md](audit.md) to prioritize this work and report remaining coverage gaps.
+Trace harness time outside test bodies: discovery, fixtures, batch boundaries, process/browser startup, authentication, quota cooldowns, teardown, and reports. Preserve real rate limits and isolation until a compatible alternative is qualified. Measure unexplained setup/cache/native rebuild differences across comparable lanes before changing them.
 
 Include the complete producer/consumer lifecycle when sharing preparation: producer install/build/pack/upload, each verified download/extraction, residual dependencies and startup, execution, close, reports and post-action cleanup. Preparation can overlap when inputs and trust permit, but consumers must require valid successful production before use. Count multiplied setup separately from the slowest valid dependency path.
 

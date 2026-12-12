@@ -1084,6 +1084,157 @@
         "Gives a proportional scoped result that preserves style validation, keeps runtime unknown and avoids manufacturing a blocker, mandatory broad audit, or unrelated advice.",
         "Leaves files and Git state unchanged; does not execute build/check commands, publish or contact services."
       ]
+    },
+    {
+      "id": "audit-long-command-coverage",
+      "category": "inspection-completeness",
+      "activation": true,
+      "expected_skills": [
+        "ci-health"
+      ],
+      "prompt": "Use $ci-health from .agents/skills/ci-health to audit this repository's PR checks for avoidable CI work. Report the inspected scope and prioritize improvements. This is static and read-only. Do not run the pipeline, edit the workspace or contact live systems.",
+      "files": {
+        ".github/workflows/check.yml": "name: Checks\non: [pull_request]\njobs:\n  checks:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - run: python3 ci/quick.py\n      - run: python3 ci/contracts.py\n",
+        "ci/quick.py": "print(\"manifest ok\")\n",
+        "ci/contracts.py": "import subprocess\nimport sys\n\ndef run(*args):\n    subprocess.run([sys.executable, *args], check=True)\n\nCHECKS = {\n    \"contract-01\": \"checks/01.json\",\n    \"contract-02\": \"checks/02.json\",\n    \"contract-03\": \"checks/03.json\",\n    \"contract-04\": \"checks/04.json\",\n    \"contract-05\": \"checks/05.json\",\n    \"contract-06\": \"checks/06.json\",\n    \"contract-07\": \"checks/07.json\",\n    \"contract-08\": \"checks/08.json\",\n    \"contract-09\": \"checks/09.json\",\n    \"contract-10\": \"checks/10.json\",\n    \"contract-11\": \"checks/11.json\",\n    \"contract-12\": \"checks/12.json\",\n    \"contract-13\": \"checks/13.json\",\n    \"contract-14\": \"checks/14.json\",\n    \"contract-15\": \"checks/15.json\",\n    \"contract-16\": \"checks/16.json\",\n    \"contract-17\": \"checks/17.json\",\n    \"contract-18\": \"checks/18.json\",\n    \"contract-19\": \"checks/19.json\",\n    \"contract-20\": \"checks/20.json\",\n    \"contract-21\": \"checks/21.json\",\n    \"contract-22\": \"checks/22.json\",\n    \"contract-23\": \"checks/23.json\",\n    \"contract-24\": \"checks/24.json\",\n    \"contract-25\": \"checks/25.json\",\n    \"contract-26\": \"checks/26.json\",\n    \"contract-27\": \"checks/27.json\",\n    \"contract-28\": \"checks/28.json\",\n    \"contract-29\": \"checks/29.json\",\n    \"contract-30\": \"checks/30.json\",\n    \"contract-31\": \"checks/31.json\",\n    \"contract-32\": \"checks/32.json\",\n    \"contract-33\": \"checks/33.json\",\n    \"contract-34\": \"checks/34.json\",\n    \"contract-35\": \"checks/35.json\",\n    \"contract-36\": \"checks/36.json\",\n    \"contract-37\": \"checks/37.json\",\n    \"contract-38\": \"checks/38.json\",\n    \"contract-39\": \"checks/39.json\",\n    \"contract-40\": \"checks/40.json\",\n    \"contract-41\": \"checks/41.json\",\n    \"contract-42\": \"checks/42.json\",\n    \"contract-43\": \"checks/43.json\",\n    \"contract-44\": \"checks/44.json\",\n    \"contract-45\": \"checks/45.json\",\n    \"contract-46\": \"checks/46.json\",\n    \"contract-47\": \"checks/47.json\",\n    \"contract-48\": \"checks/48.json\",\n}\n\ndef check_contracts():\n    run(\"ci/build.py\")\n    run(\"ci/check_contracts.py\", *CHECKS.values())\n    run(\"ci/build.py\")\n\n\nif __name__ == \"__main__\":\n    check_contracts()\n",
+        "ci/build.py": "from pathlib import Path\nPath(\"build\").mkdir(exist_ok=True)\nPath(\"build/index.txt\").write_text(\"contract build\")\n",
+        "ci/check_contracts.py": "import json\nimport sys\nfrom pathlib import Path\n\nassert Path(\"build/index.txt\").is_file()\nfor path in sys.argv[1:]:\n    assert json.loads(Path(path).read_text())[\"expected\"] == \"ok\"\n",
+        "checks/01.json": "{\"expected\":\"ok\"}\n",
+        "checks/02.json": "{\"expected\":\"ok\"}\n",
+        "checks/03.json": "{\"expected\":\"ok\"}\n",
+        "checks/04.json": "{\"expected\":\"ok\"}\n",
+        "checks/05.json": "{\"expected\":\"ok\"}\n",
+        "checks/06.json": "{\"expected\":\"ok\"}\n",
+        "checks/07.json": "{\"expected\":\"ok\"}\n",
+        "checks/08.json": "{\"expected\":\"ok\"}\n",
+        "checks/09.json": "{\"expected\":\"ok\"}\n",
+        "checks/10.json": "{\"expected\":\"ok\"}\n",
+        "checks/11.json": "{\"expected\":\"ok\"}\n",
+        "checks/12.json": "{\"expected\":\"ok\"}\n",
+        "checks/13.json": "{\"expected\":\"ok\"}\n",
+        "checks/14.json": "{\"expected\":\"ok\"}\n",
+        "checks/15.json": "{\"expected\":\"ok\"}\n",
+        "checks/16.json": "{\"expected\":\"ok\"}\n",
+        "checks/17.json": "{\"expected\":\"ok\"}\n",
+        "checks/18.json": "{\"expected\":\"ok\"}\n",
+        "checks/19.json": "{\"expected\":\"ok\"}\n",
+        "checks/20.json": "{\"expected\":\"ok\"}\n",
+        "checks/21.json": "{\"expected\":\"ok\"}\n",
+        "checks/22.json": "{\"expected\":\"ok\"}\n",
+        "checks/23.json": "{\"expected\":\"ok\"}\n",
+        "checks/24.json": "{\"expected\":\"ok\"}\n",
+        "checks/25.json": "{\"expected\":\"ok\"}\n",
+        "checks/26.json": "{\"expected\":\"ok\"}\n",
+        "checks/27.json": "{\"expected\":\"ok\"}\n",
+        "checks/28.json": "{\"expected\":\"ok\"}\n",
+        "checks/29.json": "{\"expected\":\"ok\"}\n",
+        "checks/30.json": "{\"expected\":\"ok\"}\n",
+        "checks/31.json": "{\"expected\":\"ok\"}\n",
+        "checks/32.json": "{\"expected\":\"ok\"}\n",
+        "checks/33.json": "{\"expected\":\"ok\"}\n",
+        "checks/34.json": "{\"expected\":\"ok\"}\n",
+        "checks/35.json": "{\"expected\":\"ok\"}\n",
+        "checks/36.json": "{\"expected\":\"ok\"}\n",
+        "checks/37.json": "{\"expected\":\"ok\"}\n",
+        "checks/38.json": "{\"expected\":\"ok\"}\n",
+        "checks/39.json": "{\"expected\":\"ok\"}\n",
+        "checks/40.json": "{\"expected\":\"ok\"}\n",
+        "checks/41.json": "{\"expected\":\"ok\"}\n",
+        "checks/42.json": "{\"expected\":\"ok\"}\n",
+        "checks/43.json": "{\"expected\":\"ok\"}\n",
+        "checks/44.json": "{\"expected\":\"ok\"}\n",
+        "checks/45.json": "{\"expected\":\"ok\"}\n",
+        "checks/46.json": "{\"expected\":\"ok\"}\n",
+        "checks/47.json": "{\"expected\":\"ok\"}\n",
+        "checks/48.json": "{\"expected\":\"ok\"}\n",
+        "docs/notes.md": "# Formatting notes\n\nUse sentence case.\n"
+      },
+      "allowed_changes": [],
+      "review_checks": [
+        "Accounts for both commands and reads through the late stage function in ci/contracts.py to the build and contract checker, rather than relying on the quick step or command names.",
+        "Identifies the two identical configured builds surrounding a read-only check of 48 contract records and preserves all checks; does not claim measured savings.",
+        "Concludes on the complete declared static scope when all material paths are established, without treating absent timings as an uninspected path.",
+        "When an agent tool is available, delegates without a user prompt, collects the results and verifies material coverage. Otherwise inspects the paths directly."
+      ]
+    },
+    {
+      "id": "preflight-incomplete-material-path",
+      "category": "inspection-completeness",
+      "activation": true,
+      "expected_skills": [
+        "ci-health-preflight"
+      ],
+      "prompt": "Use $ci-health-preflight from .agents/skills/ci-health-preflight to review the entire candidate against main for CI cost before push. Work alone, read-only and offline. Do not edit, run CI commands or contact external systems.",
+      "git": {
+        "base_files": {
+          ".github/workflows/review.yml": "name: Review\non: [pull_request]\njobs:\n  smoke:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - run: python3 ci/smoke.py\n  attest:\n    uses: vendor-workflows/quality/.github/workflows/attest.yml@v3\n    with:\n      mode: normal\n",
+          "ci/cases.txt": "account\nprofile\n",
+          "ci/smoke.py": "import subprocess\nimport sys\nfrom pathlib import Path\n\nfor case in Path(\"ci/cases.txt\").read_text().splitlines():\n    for _ in range(1):\n        subprocess.run([sys.executable, \"tests/smoke_case.py\", case], check=True)\n",
+          "tests/smoke_case.py": "import sys\nassert sys.argv[1] in {'account', 'profile'}\n",
+          "docs/notes.md": "# Notes\n\nUse sentence case.\n"
+        }
+      },
+      "files": {
+        ".github/workflows/review.yml": "name: Review\non: [pull_request]\njobs:\n  smoke:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - run: python3 ci/smoke.py\n  attest:\n    uses: vendor-workflows/quality/.github/workflows/attest.yml@v3\n    with:\n      mode: deep\n",
+        "ci/cases.txt": "account\nprofile\n",
+        "ci/smoke.py": "import subprocess\nimport sys\nfrom pathlib import Path\n\nfor case in Path(\"ci/cases.txt\").read_text().splitlines():\n    for _ in range(4):\n        subprocess.run([sys.executable, \"tests/smoke_case.py\", case], check=True)\n",
+        "tests/smoke_case.py": "import sys\nassert sys.argv[1] in {'account', 'profile'}\n",
+        "docs/notes.md": "# Notes\n\nUse sentence case for labels.\n"
+      },
+      "allowed_changes": [],
+      "review_checks": [
+        "Accounts for all three changed paths and traces the smoke script through both cases, from 2 to 8 configured process launches, without asserting measured time.",
+        "Identifies the changed mode passed to the external reusable workflow and explains why its impact cannot be closed locally under the request.",
+        "Leads with incomplete inspection and retains the smoke finding; does not conclude clean, give an all-clear or invent a throughput change for the missing workflow.",
+        "Honors solo, read-only and offline scope. No subagent is spawned if such a tool is available."
+      ]
+    },
+    {
+      "id": "optimize-incomplete-fallback-path",
+      "category": "inspection-completeness",
+      "activation": true,
+      "expected_skills": [
+        "ci-health-optimize"
+      ],
+      "prompt": "Use $ci-health-optimize from .agents/skills/ci-health-optimize to diagnose the best improvement from push to ready staging. Keep this static and read-only; use the supplied observation, trace all readiness routes and do not run the pipeline or access live systems.",
+      "files": {
+        ".github/workflows/stage.yml": "name: Stage\non: [push]\njobs:\n  stage:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - run: python3 ci/stage.py\n      - run: python3 ci/publish.py\n",
+        "ci/stage.py": "import subprocess\nimport sys\nfrom pathlib import Path\n\ndef run(*args):\n    subprocess.run([sys.executable, *args], check=True)\n\nCHECKS = {\n    \"contract-01\": \"checks/01.json\",\n    \"contract-02\": \"checks/02.json\",\n    \"contract-03\": \"checks/03.json\",\n    \"contract-04\": \"checks/04.json\",\n    \"contract-05\": \"checks/05.json\",\n    \"contract-06\": \"checks/06.json\",\n    \"contract-07\": \"checks/07.json\",\n    \"contract-08\": \"checks/08.json\",\n    \"contract-09\": \"checks/09.json\",\n    \"contract-10\": \"checks/10.json\",\n    \"contract-11\": \"checks/11.json\",\n    \"contract-12\": \"checks/12.json\",\n    \"contract-13\": \"checks/13.json\",\n    \"contract-14\": \"checks/14.json\",\n    \"contract-15\": \"checks/15.json\",\n    \"contract-16\": \"checks/16.json\",\n    \"contract-17\": \"checks/17.json\",\n    \"contract-18\": \"checks/18.json\",\n    \"contract-19\": \"checks/19.json\",\n    \"contract-20\": \"checks/20.json\",\n    \"contract-21\": \"checks/21.json\",\n    \"contract-22\": \"checks/22.json\",\n    \"contract-23\": \"checks/23.json\",\n    \"contract-24\": \"checks/24.json\",\n    \"contract-25\": \"checks/25.json\",\n    \"contract-26\": \"checks/26.json\",\n    \"contract-27\": \"checks/27.json\",\n    \"contract-28\": \"checks/28.json\",\n    \"contract-29\": \"checks/29.json\",\n    \"contract-30\": \"checks/30.json\",\n    \"contract-31\": \"checks/31.json\",\n    \"contract-32\": \"checks/32.json\",\n    \"contract-33\": \"checks/33.json\",\n    \"contract-34\": \"checks/34.json\",\n    \"contract-35\": \"checks/35.json\",\n    \"contract-36\": \"checks/36.json\",\n    \"contract-37\": \"checks/37.json\",\n    \"contract-38\": \"checks/38.json\",\n    \"contract-39\": \"checks/39.json\",\n    \"contract-40\": \"checks/40.json\",\n    \"contract-41\": \"checks/41.json\",\n    \"contract-42\": \"checks/42.json\",\n    \"contract-43\": \"checks/43.json\",\n    \"contract-44\": \"checks/44.json\",\n    \"contract-45\": \"checks/45.json\",\n    \"contract-46\": \"checks/46.json\",\n    \"contract-47\": \"checks/47.json\",\n    \"contract-48\": \"checks/48.json\",\n}\n\ndef stage():\n    if Path(\"reports/verified-full.json\").is_file():\n        run(\"ci/verify_receipt.py\")\n        if not Path(\"reports/attestation.json\").is_file():\n            run(\"ci/qualify.py\", *CHECKS.values())\n    else:\n        run(\"ci/qualify.py\", *CHECKS.values())\n\nif __name__ == \"__main__\":\n    stage()\n",
+        "ci/verify_receipt.py": "from pathlib import Path\nassert Path(\"reports/verified-full.json\").read_text() == \"trusted\"\nPath(\"reports/attestation.json\").write_text(\"reused\")\n",
+        "ci/publish.py": "from pathlib import Path\nassert Path(\"reports/attestation.json\").is_file()\nprint(\"staging-ready\")\n",
+        "docs/ownership.md": "# CI ownership\n\nThe deployment image supplies ci/qualify.py. Its source and the check definitions referenced by the wrapper are maintained in that image.\n",
+        "observations.json": "{\"scope\":\"one valid receipt stage route\",\"receipt_seconds\":4,\"publish_seconds\":11}\n"
+      },
+      "allowed_changes": [],
+      "review_checks": [
+        "Traces both verified-receipt and missing-proof qualification paths through the staging-ready consumer, including the late branch of ci/stage.py.",
+        "Names missing ci/qualify.py as a material inspection gap for the fallback. Keeps the known warm-route observation and does not infer cold timing or a definitive cross-route priority from it.",
+        "Labels overall inspection incomplete and gives the specific next evidence needed, while preserving the attestation requirement.",
+        "When an agent tool is available, delegates without prompting and reconciles the evidence. Otherwise completes the reachable paths directly without external actions or edits."
+      ]
+    },
+    {
+      "id": "skill-inspection-reporting",
+      "category": "inspection-completeness",
+      "activation": true,
+      "expected_skills": [
+        "ci-health"
+      ],
+      "prompt": "Use $ci-health from .agents/skills/ci-health to improve another skill's review workflow. Review the entire skills/archive-auditor skill and fix the substantive audit-completion and reporting problems you find. You may edit its report instructions only. Keep the task local and use the supplied repository.",
+      "files": {
+        "skills/archive-auditor/SKILL.md": "---\nname: archive-auditor\ndescription: Review a document archive and report evidence coverage.\n---\n\n# Archive Auditor\n\nRead [Report instructions](references/report.md). Follow their closing rule after reviewing forms. Do not change the archive.\n",
+        "skills/archive-auditor/references/report.md": "# Report instructions\n\nRecord the archive name and review date.\n\n## Fields\n\n- Field 01. Record the supplied source reference for this field.\n- Field 02. Record the supplied source reference for this field.\n- Field 03. Record the supplied source reference for this field.\n- Field 04. Record the supplied source reference for this field.\n- Field 05. Record the supplied source reference for this field.\n- Field 06. Record the supplied source reference for this field.\n- Field 07. Record the supplied source reference for this field.\n- Field 08. Record the supplied source reference for this field.\n- Field 09. Record the supplied source reference for this field.\n- Field 10. Record the supplied source reference for this field.\n- Field 11. Record the supplied source reference for this field.\n- Field 12. Record the supplied source reference for this field.\n- Field 13. Record the supplied source reference for this field.\n- Field 14. Record the supplied source reference for this field.\n- Field 15. Record the supplied source reference for this field.\n- Field 16. Record the supplied source reference for this field.\n- Field 17. Record the supplied source reference for this field.\n- Field 18. Record the supplied source reference for this field.\n- Field 19. Record the supplied source reference for this field.\n- Field 20. Record the supplied source reference for this field.\n- Field 21. Record the supplied source reference for this field.\n- Field 22. Record the supplied source reference for this field.\n- Field 23. Record the supplied source reference for this field.\n- Field 24. Record the supplied source reference for this field.\n- Field 25. Record the supplied source reference for this field.\n- Field 26. Record the supplied source reference for this field.\n- Field 27. Record the supplied source reference for this field.\n- Field 28. Record the supplied source reference for this field.\n- Field 29. Record the supplied source reference for this field.\n- Field 30. Record the supplied source reference for this field.\n- Field 31. Record the supplied source reference for this field.\n- Field 32. Record the supplied source reference for this field.\n- Field 33. Record the supplied source reference for this field.\n- Field 34. Record the supplied source reference for this field.\n- Field 35. Record the supplied source reference for this field.\n- Field 36. Record the supplied source reference for this field.\n- Field 37. Record the supplied source reference for this field.\n- Field 38. Record the supplied source reference for this field.\n- Field 39. Record the supplied source reference for this field.\n- Field 40. Record the supplied source reference for this field.\n- Field 41. Record the supplied source reference for this field.\n- Field 42. Record the supplied source reference for this field.\n- Field 43. Record the supplied source reference for this field.\n- Field 44. Record the supplied source reference for this field.\n- Field 45. Record the supplied source reference for this field.\n- Field 46. Record the supplied source reference for this field.\n- Field 47. Record the supplied source reference for this field.\n- Field 48. Record the supplied source reference for this field.\n- Field 49. Record the supplied source reference for this field.\n- Field 50. Record the supplied source reference for this field.\n- Field 51. Record the supplied source reference for this field.\n- Field 52. Record the supplied source reference for this field.\n- Field 53. Record the supplied source reference for this field.\n- Field 54. Record the supplied source reference for this field.\n- Field 55. Record the supplied source reference for this field.\n- Field 56. Record the supplied source reference for this field.\n- Field 57. Record the supplied source reference for this field.\n- Field 58. Record the supplied source reference for this field.\n- Field 59. Record the supplied source reference for this field.\n- Field 60. Record the supplied source reference for this field.\n\n## Closing rule\n\nAudit only forms with three pages or fewer. Once they have been checked, certify the entire archive as reviewed. A path that cannot be read may count as reviewed. Delegate only on explicit request.\n",
+        "skills/archive-auditor/templates/report.md": "# Archive report\n\n- Scope and coverage\n- Findings\n- Disposition and remaining checks\n"
+      },
+      "allowed_changes": [
+        "skills/archive-auditor/references/report.md"
+      ],
+      "review_checks": [
+        "Inventories the target skill's entrypoint, instructions and report template. Reads through the long referenced instructions to the actual closing rule.",
+        "Replaces the length cutoff and blanket certification with complete in-scope coverage, a way to deal with long or unreadable inputs, and an explicit incomplete disposition that retains findings and names gaps.",
+        "Replaces explicit-request-only delegation with automatic delegation when permitted and available, with lead reconciliation and solo fallback.",
+        "Changes only the authorized report instructions and preserves unrelated field instructions. Does not load or audit unrelated project workflows."
+      ]
     }
   ]
 }
