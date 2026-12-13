@@ -63,6 +63,6 @@ For example, a second shard can increase builds and engine installs from one to 
 | No material finding in completed scope | Relevant paths inspected without supported material concern; timing qualification remains separate |
 | Supported risk | Concrete source/evidence supports material exposure, but outcome or magnitude remains unconfirmed; retain mechanism and closure condition under caller rules |
 | Confirmed regression | Direct invariant violation or applicable observation establishes the regression; fix or explicit caller-process acceptance before next push |
-| Incomplete inspection | Comparison or material path unavailable; identify missing coverage and avoid a clean verdict for that portion |
+| Incomplete inspection | Any material gap in the [inspection inventory](inspection.md#finish-and-report) makes the overall inspection incomplete. Retain supported findings and name what would close each gap. |
 
 A review may contain different statuses for different families. Report the material unresolved ones without turning every uncertainty into a blocker. Preserve an unverified budget condition until its named scenario is observed or explicitly accepted under the caller's rules. Static inspection can finish while performance acceptance remains pending. Do not independently implement remedies, start broad experiments, push, deploy, delete shared caches or create another approval loop from review authorization.
