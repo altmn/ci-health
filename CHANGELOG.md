@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.4 - 2026-12-12
+
+- Require Audit, Optimize, and Preflight to reconcile their full requested scope and report incomplete inspection when a material path remains open.
+- Delegate inspection early when subagents are available and permitted, then verify their findings against the coverage inventory.
+- Apply the same completion and reporting standard when creating, changing, or auditing another skill's review workflows.
+
 ## 0.4.3 - 2026-12-11
 
 - Shorten the CI Health audit entrypoint and load browser guidance after identifying browser-specific work.
