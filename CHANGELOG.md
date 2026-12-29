@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.1 - 2026-12-29
+
+- Update all existing global installations during production releases and verify each host's links and installed files.
+- Keep Codex on the plugin alone. Check for duplicate picker entries, including disabled local skills, inside and outside the project.
+- The three skill workflows and measurement helper are unchanged.
+
 ## 0.5.0 - 2026-12-29
 
 - Trace the last requirement delaying each PR, reconcile runner demand across revisions, and compare checks by cost, delay and distinct detections.
