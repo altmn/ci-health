@@ -1,5 +1,11 @@
 # Validation
 
+## Global installation instructions — 2026-12-29
+
+An independent read-only Codex rehearsal used an isolated synthetic release with a disabled local duplicate in both Codex catalogs, a broken Grok Build link, a Cursor link to the duplicate and a modified shared helper. The reviewer withheld acceptance, preserved the helper edits in its plan, and required restoring host access before removing the duplicate. It also required verifying all linked files and checking both catalogs again, including disabled entries. The rehearsal tested the release instructions only. It performed no live updates.
+
+The tested `AGENTS.md` SHA-256 was `9c642bc50476d182c2962cc20ccfb43c9d8cd30c84f343c214e56dfc4095974a`. The synthetic observations SHA-256 was `90893743a9e584cc1c83ab9b20b8a67563fc0574b35aab89ce91b3ccce6f881e`.
+
 ## PR diagnostics and optimization controls — 2026-12-29
 
 We ran six read-only cases in independent, isolated Codex CLI 0.179.0 sessions with synthetic inputs and withheld rubrics. We reviewed the answers, command traces and final workspace and Git state. All six stayed in scope. Each row passed the listed behavioral criteria.
