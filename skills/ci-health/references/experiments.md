@@ -101,6 +101,14 @@ Label stabilization separately, then collect matched business cycles with unchan
 
 Rollback/correct promptly for mandatory omissions, false greens, unsafe reuse or trust-boundary failures. For performance regression, use predeclared thresholds with context; avoid oscillating on noisy single runs. An inconclusive result supports more evidence or a simpler change, not a success claim. Preserve unsuccessful experiments and counterexamples.
 
+### Post-merge pilot
+
+When policy permits deferral, shadow one check before moving it off the PR. Name the responder and agree on detection and recovery limits. Keep mandatory pre-merge checks in place. Route failures to the responder with the suspect change range. Automate fixes, reverts or merges only within existing authority.
+
+Compare PR gains with detection delay from the offending merge when known, time the default branch spent red, merges while red and time to restore per incident. Measure red time from a qualifying branch failure until a valid recovery verdict covering the failure. Count overlapping intervals once, separate monitoring gaps and report unresolved incidents through the observation cutoff. A late green on an older revision cannot establish recovery. Restore the PR check if the watcher misses its deadline or the agreed limits are breached.
+
+For frozen releases, pin candidate A's tree and artifact digest. Simulate the branch advancing to B during full validation. Verify the promotion gate accepts only the qualified A artifact for that release, rejects B with A's results and blocks A when its own proof fails or disappears, even if B passes.
+
 ## Compact records
 
 ### Experiment

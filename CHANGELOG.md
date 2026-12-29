@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.0 - 2026-12-29
+
+- Trace the last requirement delaying each PR, reconcile runner demand across revisions, and compare checks by cost, delay and distinct detections.
+- Diagnose excessive GitHub API calls. The collector now honors provider retry and quota reset signals within a shared wait budget.
+- Break estimated job costs down by minimum and rounding overhead, with separate coverage for unpriced work.
+- Evaluate native parallel steps on one runner and test which Docker inputs should trigger a fresh install.
+- Challenge each proposed test deletion independently. Measure branch recovery after moving a check and verify frozen release evidence while the branch advances.
+- Add six synthetic evaluation cases covering these decisions.
+
 ## 0.4.4 - 2026-12-12
 
 - Require Audit, Optimize, and Preflight to reconcile their full requested scope and report incomplete inspection when a material path remains open.

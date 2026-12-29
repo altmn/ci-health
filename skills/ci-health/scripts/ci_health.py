@@ -7,6 +7,7 @@ import argparse
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation, ROUND_CEILING
+from email.utils import parsedate_to_datetime
 import hashlib
 import json
 import math
@@ -18,7 +19,7 @@ import subprocess
 import sys
 import time
 
-VERSION = "0.1.3"
+VERSION = "0.2.0"
 CAPTURE_SCHEMA = "ci-health.capture/v1"
 SUMMARY_SCHEMA = "ci-health.summary/v1"
 COMPARE_SCHEMA = "ci-health.comparison/v1"
@@ -128,6 +129,46 @@ def external_destination(path):
     return result
 
 
+def gh_response(response):
+    """Separate gh api --include metadata from the only payload we may capture."""
+    output = response.stdout.replace("\r\n", "\n")
+    status = re.match(r"HTTP/[0-9.]+ (\d{3})\b", output)
+    if not status:
+        # A transport failure can have only a CLI diagnostic.
+        match = re.search(r"HTTP (\d{3})\b", response.stderr)
+        return int(match[1]) if match else None, {}, output
+    block, _, body = output.partition("\n\n")
+    headers = {}
+    for line in block.splitlines()[1:]:
+        name, _, value = line.partition(":")
+        if name.lower() in {"retry-after", "x-ratelimit-remaining", "x-ratelimit-reset"}:
+            headers[name.lower()] = value.strip()
+    return int(status[1]), headers, body
+
+
+def retry_delay(headers):
+    """Respect both constraints if a response supplies two distinct deadlines."""
+    delay = 0
+    retry = headers.get("retry-after", "")
+    if retry:
+        try:
+            if re.fullmatch("[0-9]+", retry):
+                if len(retry) > 12:
+                    raise ValueError
+                delay = int(retry)
+            else:
+                when = parsedate_to_datetime(retry)
+                if when.tzinfo:
+                    delay = math.ceil(when.timestamp() - time.time())
+        except (ValueError, OverflowError, OSError):
+            raise MeasurementError("Invalid GitHub Retry-After header; retry later") from None
+    if headers.get("x-ratelimit-remaining") == "0":
+        reset = headers.get("x-ratelimit-reset", "")
+        if re.fullmatch("[0-9]{1,12}", reset):
+            delay = max(delay, int(reset) - math.floor(time.time()) + 1)
+    return max(0, delay)
+
+
 class GitHub:
     def __init__(self, host="github.com", api_version=API_VERSION):
         self.executable = shutil.which("gh")
@@ -135,31 +176,52 @@ class GitHub:
             raise MeasurementError("Install GitHub CLI and authenticate it before collecting")
         self.host = host
         self.api_version = api_version
+        self.wait_budget = 300
+        self.resume_at = 0
+
+    def wait(self, seconds):
+        if seconds > self.wait_budget:
+            raise MeasurementError("GitHub collection wait budget exceeded; retry later")
+        if seconds > 0:
+            time.sleep(seconds)
+            self.wait_budget -= seconds
 
     def get(self, endpoint, parameters):
-        command = [self.executable, "api", "--hostname", self.host, "--method", "GET",
+        command = [self.executable, "api", "--include", "--hostname", self.host, "--method", "GET",
                    "-H", "Accept: application/vnd.github+json",
                    "-H", f"X-GitHub-Api-Version: {self.api_version}", endpoint]
         for key, value in parameters.items():
             command.extend(["-f", f"{key}={value}"])
+        # The last successful read may have used the final request in this window.
+        self.wait(math.ceil(self.resume_at - time.monotonic()))
+        self.resume_at = 0
         for attempt in range(4):
             try:
-                response = subprocess.run(command, text=True, capture_output=True, timeout=90)
+                # Forced CLI color can otherwise hide retry headers and invalidate JSON.
+                response = subprocess.run(command, text=True, capture_output=True, timeout=90,
+                                          env={**os.environ, "NO_COLOR": "1"})
             except subprocess.TimeoutExpired:
                 if attempt < 3:
-                    time.sleep(2 ** attempt)
+                    self.wait(2 ** attempt)
                     continue
                 raise MeasurementError("GitHub GET timed out after bounded retries") from None
-            if response.returncode == 0:
+            status, headers, body = gh_response(response)
+            exhausted = headers.get("x-ratelimit-remaining") == "0"
+            if response.returncode == 0 and (status is None or 200 <= status < 300):
+                if exhausted:
+                    self.resume_at = time.monotonic() + (retry_delay(headers) or 60)
                 try:
-                    return json.loads(response.stdout)
+                    return json.loads(body)
                 except ValueError as exc:
                     raise MeasurementError("GitHub GET returned invalid JSON") from exc
-            match = re.search(r"HTTP (\d{3})", response.stderr)
-            status = int(match.group(1)) if match else None
-            retryable = status in (429, 500, 502, 503, 504) or (status == 403 and "rate limit" in response.stderr.lower())
-            if retryable and attempt < 3:
-                time.sleep(2 ** attempt)
+            limited = status == 429 or (status == 403 and (
+                exhausted or "retry-after" in headers or "rate limit" in response.stderr.lower()
+                or "rate limit" in body.lower()))
+            if attempt < 3 and (limited or status in (500, 502, 503, 504)):
+                delay = retry_delay(headers)
+                if not delay and (limited or exhausted):
+                    delay = 60 * 2 ** attempt
+                self.wait(max(delay, 2 ** attempt))
                 continue
             # Do not save arbitrary gh stderr, which can contain account information.
             raise MeasurementError(f"GitHub GET failed (HTTP {status or 'unknown'}); authenticate/check access or retry later")
@@ -488,10 +550,54 @@ def price_job(job, rates):
         return {"amount": None, "status": "ambiguous_rate" if matches else "unmatched_rate", "rate_id": None}
     rate = matches[0]
     quantum = Decimal(str(rate["quantum_seconds"]))
-    billable = max(Decimal(str(seconds)), Decimal(str(rate.get("minimum_seconds", 0))))
-    billable = (billable / quantum).to_integral_value(rounding=ROUND_CEILING) * quantum
-    amount = billable / Decimal(60) * Decimal(str(rate["per_minute"]))
-    return {"amount": float(amount), "status": "estimated", "rate_id": rate["id"], "estimated_billable_seconds": float(billable)}
+    occupied = Decimal(str(seconds))
+    after_minimum = max(occupied, Decimal(str(rate.get("minimum_seconds", 0))))
+    billable = (after_minimum / quantum).to_integral_value(rounding=ROUND_CEILING) * quantum
+    minimum, rounding = after_minimum - occupied, billable - after_minimum
+
+    def cost(duration):
+        return float(duration / Decimal(60) * Decimal(str(rate["per_minute"])))
+
+    return {"amount": cost(billable), "status": "estimated", "rate_id": rate["id"],
+            "runner_seconds": seconds, "estimated_billable_seconds": float(billable),
+            "minimum_seconds": float(minimum), "rounding_seconds": float(rounding),
+            "minimum_cost": cost(minimum), "rounding_cost": cost(rounding)}
+
+
+def billing_overhead(data, prices, complete):
+    """Describe the priced subset without treating missing rates as zero overhead."""
+    runs = {run["id"]: run for run in data["runs"]}
+    families = defaultdict(list)
+    for job in data["jobs"]:
+        if job.get("conclusion") == "skipped":
+            continue
+        run = runs[job["run_id"]]
+        key = (run.get("path"), run.get("event"), job.get("name"))
+        if any(value is not None and not isinstance(value, str) for value in key):
+            raise MeasurementError("Invalid workflow path, event or job name")
+        families[key].append(prices[job["id"]])
+
+    def breakdown(entries):
+        priced = [entry for entry in entries if entry["status"] == "estimated"]
+        unknown = len(entries) - len(priced)
+        subset = None
+        if priced:
+            subset = {field: math.fsum(entry[field] for entry in priced) for field in (
+                "runner_seconds", "estimated_billable_seconds", "minimum_seconds", "rounding_seconds",
+                "minimum_cost", "rounding_cost")}
+            amount = math.fsum(entry["amount"] for entry in priced)
+            overhead = subset["minimum_cost"] + subset["rounding_cost"]
+            subset.update(overhead_seconds=subset["minimum_seconds"] + subset["rounding_seconds"],
+                          estimated_cost=amount, overhead_cost=overhead,
+                          overhead_share_of_cost=overhead / amount if amount else None)
+        return {"priced_jobs": len(priced), "unknown_cost_jobs": unknown,
+                "complete": complete and not unknown, "priced_subset": subset}
+
+    rows = [{"workflow_path": path, "event": event, "job_name": name, **breakdown(entries)}
+            for (path, event, name), entries in families.items()]
+    rows.sort(key=lambda row: (row["priced_subset"] or {}).get("overhead_cost", -1), reverse=True)
+    return {"overall": breakdown([item for group in families.values() for item in group]),
+            "by_job_family": rows}
 
 
 def validate_evidence(evidence, run_ids):
@@ -514,17 +620,17 @@ def validate_evidence(evidence, run_ids):
     return evidence["runs"]
 
 
-def summarize(manifest, data, rates=None, evidence=None):
+def _summary_parts(manifest, data, rates=None, evidence=None):
+    """Build the original v1 report and keep job-level prices separate."""
     rates = validate_rates(rates)
     evidence = validate_evidence(evidence, [run["id"] for run in data["runs"]])
     jobs_by_run, job_outcomes, step_outcomes = defaultdict(list), defaultdict(list), defaultdict(list)
     outcome_counts, step_counts, price_counts = Counter(), Counter(), Counter()
     known_seconds, missing_seconds, known_cost, unknown_cost = 0.0, 0, 0.0, 0
-    physical_ids = set()
+    prices = {}
     for job in data["jobs"]:
-        if job["id"] in physical_ids:
+        if job["id"] in prices:
             raise MeasurementError("Duplicate physical jobs in normalized capture")
-        physical_ids.add(job["id"])
         jobs_by_run[job["run_id"]].append(job)
         outcome = job.get("conclusion") or job.get("status") or "unknown"
         outcome_counts[outcome] += 1
@@ -536,6 +642,7 @@ def summarize(manifest, data, rates=None, evidence=None):
         elif not skipped:
             missing_seconds += 1
         price = price_job(job, rates)
+        prices[job["id"]] = price
         price_counts[price["status"]] += 1
         if price["amount"] is None:
             unknown_cost += 1
@@ -551,7 +658,7 @@ def summarize(manifest, data, rates=None, evidence=None):
     for run in data["runs"]:
         jobs = jobs_by_run[run["id"]]
         values = [job_duration(job) for job in jobs if job.get("conclusion") != "skipped"]
-        costs = [price_job(job, rates)["amount"] for job in jobs]
+        costs = [prices[job["id"]]["amount"] for job in jobs]
         declared = evidence.get(str(run["id"]), {})
         row = {"run_id": run["id"], "workflow_path": run.get("path"), "event": run.get("event"),
                "head_sha": run.get("head_sha"), "outcome": run.get("conclusion") or run.get("status"),
@@ -587,7 +694,14 @@ def summarize(manifest, data, rates=None, evidence=None):
                         "No exact eligible queue, required-verdict or billing timing is inferred from REST.",
                         "Nearest-rank percentiles; small samples do not establish stable tail behavior.",
                         "Strata and declared workload evidence do not prove causal equivalence."],
-    }
+    }, prices
+
+
+def summarize(manifest, data, rates=None, evidence=None):
+    """Detailed local report. Job names may contain private matrix inputs."""
+    report, prices = _summary_parts(manifest, data, rates, evidence)
+    report["cost"]["billing_overhead"] = billing_overhead(data, prices, manifest["complete"]) if rates else None
+    return report
 
 
 def validate_summary(report):
@@ -796,10 +910,7 @@ def compare(before, after, strata=STRATA, paired=False):
                             "Per-run means are not per-candidate costs when triggers duplicate work."]}
 
 
-def emit(value, output=None, forbidden_roots=()):
-    if output is None:
-        print(json.dumps(value, indent=2, sort_keys=True, allow_nan=False))
-        return
+def write_report(value, output, forbidden_roots=()):
     path = external_destination(output)
     if any(path.is_relative_to(Path(root).resolve()) for root in forbidden_roots):
         raise MeasurementError("Do not write reports inside immutable captures")
@@ -823,7 +934,7 @@ def parser():
     summary.add_argument("capture")
     summary.add_argument("--rates", help="Explicit ci-health.rates/v1 JSON")
     summary.add_argument("--evidence", help="Optional ci-health.evidence/v1 JSON keyed by run ID")
-    summary.add_argument("--out", help="New absolute JSON path outside Git and the capture")
+    summary.add_argument("--out", help="New absolute JSON path outside Git and the capture. Include job-family overhead with --rates")
     comparison = commands.add_parser("compare", help="Compare compatible complete summaries without causal claims")
     comparison.add_argument("baseline")
     comparison.add_argument("candidate")
@@ -854,15 +965,26 @@ def main(argv=None):
             evidence = read_json(args.evidence) if args.evidence else None
             if args.evidence and not isinstance(evidence, dict):
                 raise MeasurementError("Evidence needs ci-health.evidence/v1 and a runs object")
-            report = summarize(manifest, data, read_json(args.rates) if args.rates else None, evidence)
-            report["provenance"] = {"capture_manifest_sha256": digest(Path(args.capture) / "capture.json"),
+            rates = read_json(args.rates) if args.rates else None
+            provenance = {"capture_manifest_sha256": digest(Path(args.capture) / "capture.json"),
                 "rate_file_sha256": digest(args.rates) if args.rates else None,
                 "evidence_file_sha256": digest(args.evidence) if args.evidence else None}
-            emit(report, args.out, (args.capture,))
-            return 0 if report["complete"] else 2
+            if args.out is not None:
+                detailed = summarize(manifest, data, rates, evidence)
+                detailed["provenance"] = provenance
+                write_report(detailed, args.out, (args.capture,))
+            else:
+                # Keep the original stdout contract without exporting job names to logs.
+                summary, _ = _summary_parts(manifest, data, rates, evidence)
+                summary["provenance"] = provenance
+                print(json.dumps(summary, indent=2, sort_keys=True, allow_nan=False))
+            return 0 if manifest["complete"] else 2
         report = compare(read_json(args.baseline), read_json(args.candidate), tuple(args.strata.split(",")), args.paired)
         report["provenance"] = {"baseline_sha256": digest(args.baseline), "candidate_sha256": digest(args.candidate)}
-        emit(report, args.out)
+        if args.out is None:
+            print(json.dumps(report, indent=2, sort_keys=True, allow_nan=False))
+        else:
+            write_report(report, args.out)
         return 0
     except (MeasurementError, OSError, ValueError, TypeError, KeyError, subprocess.TimeoutExpired) as exc:
         print(f"ci-health: {exc}", file=sys.stderr)

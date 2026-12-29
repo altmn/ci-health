@@ -28,11 +28,11 @@ Trace the relevant CI commands first, then open the guidance that matches the wo
 | Need | Read |
 |---|---|
 | Broad repository CI audit: relevance, discovery, prioritization, and completion | [audit.md](references/audit.md) |
-| Baseline, metrics, GitHub collection, or cost estimates | [measurement.md](references/measurement.md), then [helper-schema.md](references/helper-schema.md) when using the helper |
-| Excess triggers, queueing, DAG, runner capacity, or required checks | [orchestration.md](references/orchestration.md) |
+| PR readiness, last blockers, baseline, GitHub collection, or cost estimates | [measurement.md](references/measurement.md), then [helper-schema.md](references/helper-schema.md) when using the helper |
+| Excess triggers, API throttling, queueing, DAG, runner capacity, or required checks | [orchestration.md](references/orchestration.md) |
 | Setup/build/test/resource bottlenecks or environment-specific issues | [execution.md](references/execution.md) |
 | High-impact remedies or a tradeoff between staging latency and detection | [optimization.md](references/optimization.md) |
-| Test selection, caching, sharding, or cross-run result reuse | [selection-and-reuse.md](references/selection-and-reuse.md) |
+| Test selection or removal, caching, sharding, or cross-run result reuse | [selection-and-reuse.md](references/selection-and-reuse.md) |
 | Before/after comparison, canary, rollout, acceptance, or rollback | [experiments.md](references/experiments.md) |
 | OpenClaw implementation or the originating case study | [openclaw-case-study.md](references/openclaw-case-study.md) |
 

@@ -23,9 +23,17 @@ Trace the real dependency graph through task wrappers, artifact consumers, test 
 | Install, compile, browser or service overhead | Profile called commands, remove repeated starts, reuse trustworthy outputs, test faster tools separately, and evaluate runner sizing against setup and queue costs. For compatible JavaScript or TypeScript workloads, see the [optional Bun recipe](bun-ci.md). [Execution](execution.md) |
 | Flakes, retries, or slow failure diagnosis | Preserve the first report, fix dominant flaky signatures, and retry only classified transient failures with bounds and observable outcomes. Route actionable failure evidence to the owner promptly. Include any log analysis or retry overhead in the improvement. [Execution](execution.md) |
 
+Before deleting tests, [challenge each proposed removal](selection-and-reuse.md#test-removal-and-quarantine). For merge checks delayed by rate limits, [trace requests per event](orchestration.md#when-api-limits-delay-or-break-checks).
+
 ### Remove a false prerequisite or duplicate job
 
 Map the produced and consumed artifacts, environmental state, privileges, concurrency keys, and required outcomes on both paths. Trace the exact workflow events and merge candidates. Remove a false edge or consolidate equivalent work while preserving necessary dependencies, reports, and a terminal required verdict. Verify with representative success, upstream failures, intentional skips, cancellation, and merge-group cases where applicable. A configured saving can be reported as jobs or edges removed. Measure time and demand from comparable runs. [GitHub required checks](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks)
+
+### Overlap independent steps on one runner
+
+When checks share expensive setup, compare sequential steps, same-runner overlap and separate jobs. On supported GitHub Actions versions, a [`parallel:` step](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_idstepsparallel) runs children together and waits for all before advancing. They count toward the limit of 10 concurrent background steps per job. Composite actions cannot define these groups. Check the deployed version and validate with the provider if a linter disagrees.
+
+For example, overlap lint and type checking only if neither consumes the other's output. Check for shared caches, reports, ports and worker pools. Keep separate jobs where trust, isolation or required check identities demand them. In a pilot, observe actual overlap, peak CPU and memory, runner demand and time to verdict. Fail each required child in turn and test cancellation. Verify consumers wait for complete outputs, failures reach the gate and diagnostics survive.
 
 ### Rebalance a suite
 
@@ -38,6 +46,8 @@ Before recommending the partition, recalculate each reported load from its exact
 ### Qualify a faster selection or stage policy
 
 Pin the tested tree and comparison base that carry the policy, including combined merge candidates where applicable. Challenge renames, deletions, global inputs, external fixtures, code generation, dynamic edges, and explicit empty selections. Use the [negative gate cases](selection-and-reuse.md#negative-gate-cases) to prevent a missing report or planner error from producing a green. Run a shadow lane against complete qualification on the same candidate to measure membership and omitted failures, then exercise selected-only execution to expose hidden setup or ordering dependencies. Use known regression episodes, severity, and remaining uncertainty when choosing a route. Account for selector freshness, audit traffic, unvalidated queue growth, and fallback cost. Escalate ambiguous cases to broader validation or surface a blocked decision.
+
+If moving checks beyond merge, use the [post-merge pilot](experiments.md#post-merge-pilot) to measure the effect on the default branch and exercise release qualification while new changes land.
 
 ## Implement, verify, and decide
 

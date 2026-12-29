@@ -51,7 +51,10 @@ Exit status is `0` for a successful command and `2` for invalid inputs, failed/i
 4. After reading **all** runs' attempts and jobs, recheck each run's attempt number, status, conclusion and `updated_at`. A changed record, nonterminal work, or a missing interval for a non-skipped job makes the capture incomplete. A missing step timestamp leaves that step's duration unknown. Each recheck has its own observation cutoff, so a rerun after that cutoff requires a new capture.
 5. Write exclusive raw files, normalized data, a capture manifest and SHA-256 checksums. No existing capture is amended. Summarization verifies the complete file/checksum set, declared counts, cohort bounds, unique identities, job-to-attempt references and terminal completeness.
 
-The helper retries subprocess timeouts, HTTP 429, 500, 502, 503 and 504, and HTTP 403 errors whose GitHub CLI error text identifies a rate limit. Each subprocess has a 90-second timeout. A request gets at most four attempts, with 1-, 2-, and 4-second waits between attempts. The helper uses these fixed waits regardless of `Retry-After`. Other API errors stop collection. If a rate limit outlasts the retry window, collect again later into a new directory.
+The helper uses [`gh api --include`](https://cli.github.com/manual/gh_api) to read status and retry headers in memory. Only successful JSON bodies enter the raw capture. Each GET has at most four attempts with a 90-second subprocess timeout per attempt. The whole collection shares a 300-second sleep budget. If a required delay exceeds the remaining budget, collection stops incomplete without shortening the wait and retrying early. Collect again later into a new directory.
+
+- For HTTP 429 or a rate-limited 403, honor `Retry-After` and wait past `X-RateLimit-Reset` when `X-RateLimit-Remaining` is zero. Use the later deadline if both apply. Without a usable deadline, start at one minute and double on repeated failures, within budget. A successful response that exhausts the quota delays the next GET. [GitHub rate limit guidance](https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api#handle-rate-limit-errors-appropriately)
+- Subprocess timeouts and HTTP 500, 502, 503 and 504 use 1-, 2- and 4-second backoff, extended for server deadlines. Other API failures, including ordinary permission errors, stop collection.
 
 ```text
 capture-directory/
@@ -72,7 +75,7 @@ The helper does not overwrite these files; it does not make them filesystem-immu
 
 | Field | Meaning |
 |---|---|
-| `collector_version` | Helper release version; currently `0.1.3` |
+| `collector_version` | Helper release version, currently `0.2.0` |
 | `definitions` | Metric contract; `run-created-cohort-demand/v1` |
 | `cohort` | `run-created-half-open-all-observed-attempts` |
 | `repository`, `host`, `api_version` | Explicit API target and version |
@@ -137,6 +140,23 @@ estimated_job_cost = billable_seconds / 60 * per_minute
 Thus the minimum is applied before rounding to the quantum. Pricing uses decimal arithmetic per job and JSON numeric totals. Estimates do not include storage, transfer, idle infrastructure, discounts, allowances, taxes, operations or different provider-meter boundaries. Record these separately. A provider with incompatible minimum/rounding semantics needs a separate estimator; do not force it into this schema.
 
 `effective_date` documents the supplied rate-card snapshot. It does not automatically select historical prices by job date. Applying one card to both periods is an explicit constant-rate valuation. Using different cards is allowed but flagged as a combination of usage and price changes. Different currencies are never subtracted; no FX conversion is performed. `known_estimated_cost` is only the priced subset; `total_estimated_cost` is null if any executed job is unpriced or the capture is incomplete.
+
+### Billing overhead
+
+Use `summarize --rates CARD --out FILE` to include `cost.billing_overhead.overall` and `cost.billing_overhead.by_job_family` in an owner-only file. Without rates the file records null for `billing_overhead`. Standard output retains the earlier v1 format and omits this breakdown to keep job names out of logs. Treat both formats as private. Comparison uses the same per-run metrics as before.
+
+Families group non-skipped physical jobs by exact workflow path, event and displayed job name, in descending order of observed overhead cost. Missing labels remain null. Check matrix identity, renames and actual work before interpreting a group as one logical check. Treat names as private. Each breakdown reports `priced_jobs`, `unknown_cost_jobs` and `complete`. An incomplete capture or any unpriced job in the group makes its breakdown partial.
+
+`priced_subset` is null if no job could be priced. Otherwise it reports `runner_seconds`, `estimated_billable_seconds`, `estimated_cost` and the following estimates summed over priced jobs only.
+
+| Fields | Meaning |
+|---|---|
+| `minimum_seconds`, `minimum_cost` | Extra seconds and cost from applying the minimum to each job |
+| `rounding_seconds`, `rounding_cost` | Further uplift to the next billing quantum |
+| `overhead_seconds`, `overhead_cost` | Sum of the two increments |
+| `overhead_share_of_cost` | Fraction of the priced subset's estimated cost due to both increments, null for zero cost |
+
+For four 15-second jobs at the example rate above, 60 runner-seconds become 240 billable seconds. Rounding contributes $0.03 of the $0.04 estimate. Verify provider metering, concurrency and isolation before proposing consolidation. The overhead alone cannot establish achievable savings.
 
 ## Optional workload and pairing evidence
 

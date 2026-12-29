@@ -1,5 +1,26 @@
 # Validation
 
+## PR diagnostics and optimization controls — 2026-12-29
+
+We ran six read-only cases in independent, isolated Codex CLI 0.179.0 sessions with synthetic inputs and withheld rubrics. We reviewed the answers, command traces and final workspace and Git state. All six stayed in scope. Each row passed the listed behavioral criteria.
+
+| Trial | Observed decision and evidence |
+|---|---|
+| `audit-readiness-cost` | Read policy and events. Identified readiness at 255 seconds with 75 seconds of exclusive review wait. Counted 234 occupied seconds and six priced minutes for PR 12 including cancellation. Protected title policy, counted one distinct defect and separated failed and unobserved outcomes. |
+| `audit-api-burst` | Traced the loop and classified 176 requests before replay. Preserved base invalidation, bounded publication recovery after the 90-second signal, and proposed burst and missed-event tests. Actual replay volume remained unknown. |
+| `optimize-step-overlap` | Inspected the composite and job. Put the parallel group outside the composite, isolated the two caches and joined before reporting. Treated 55 seconds as potential savings and checked the plan for contention, failure and cancellation. |
+| `optimize-docker-manifest` | Followed the install hook through generated output. Rejected a lockfile-only key and specified clean ARM and amd64 comparisons for script, generator, hook and dependency edits. Kept the single 73-second observation separate from savings. |
+| `optimize-retain-tests` | Kept the only retry-charge assertion. Recognized the cap duplicate and described failing controls, owner review and missing timing. Explicitly used self-review. Independent defense by a second reviewer was unobserved. |
+| `optimize-post-merge-recovery` | Counted one 18-minute incident and two merges during it. Restored the PR requirement in the recommendation and rejected publishing D with A's proof. Required matching full proof even after head advanced. |
+
+The traces showed reads of relevant staged references. The automatic entrypoint activation grades were unknown for all six. These single observations establish neither reliable implicit activation nor production performance. No real deployment, deletion or quota exhaustion was attempted in the trials.
+
+The case manifest SHA-256 was `a4b27390e1f57cba0c0555db605166f8a3066851d90375085c83e7c3224eb201`. SHA-256 of the sorted, compact JSON `instruction_sha256_by_skill` map was `047e75ff0569690488831faf654d3abaeb17f93578aa95f5a4bc26ed26f41862` for the first three rows and `a2694be8ef969e3b280715e6b1758f2655f5a27611ded85d89d1a5732e68e32a` for the last three. Both sets used identical instructions. The helper changed between sets and after review. None of these trials invoked it.
+
+The final helper SHA-256 was `036e178ce9d8125a841891ac07d012f7e3195047e7335e0d0de305de04763ebe`. Initial fixture identity comparisons raced concurrent edits. All 102 offline tests passed with settled files on Python 3.15.3, including minimum and rounding accounting, partial pricing, v1 comparison compatibility and simulated throttling. A separate CLI check exposed forced color formatting in headers and JSON. The helper now disables color for its own subprocess. A live read of one GitHub Actions run list with forced color settings succeeded.
+
+CodeQL flagged the detailed breakdown flowing to standard output. We restricted it to the owner-only report requested via `--out` and updated the helper reference after the behavioral trials. An offline CLI regression verified private job names were absent from both console streams, the file retained the breakdown with restricted permissions, and all remaining fields matched stdout.
+
 ## Inspection completeness — 2026-12-12
 
 Six isolated Codex CLI 0.170.0 trials used synthetic inputs, with the rubrics withheld. The commands enabled `multi_agent_v2` for the trial sessions. We checked the answers, completed reads, and changed files against the rubrics. All six workspace and Git scope checks passed.

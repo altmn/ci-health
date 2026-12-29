@@ -8,6 +8,8 @@ The [starter prompts](../README.md#try-it) cover the common tasks. This guide pr
 
 The goal is fast, trustworthy feedback and sustainable throughput. Cost is a supporting metric. Operational checks belong in the investigation when they materially affect CI demand or useful feedback, or when explicitly requested. Scheduled work can consume substantial resources or supply required evidence. An unrelated cleanup or recovery failure does not automatically outrank CI optimization.
 
+For a slow PR, ask which requirement [delayed merge readiness](../skills/ci-health/references/measurement.md#pr-readiness-and-demand) most often and which [checks earned their cost](../skills/ci-health/references/audit.md#which-checks-earn-their-cost). Supply revision, policy and review events alongside workflow observations. With `summarize --rates CARD --out FILE`, the helper also estimates time and cost added by billing minimums and rounding for each job family.
+
 ## Targeted improvement
 
 [CI Health Optimize](../skills/ci-health-optimize/SKILL.md) addresses a specific bottleneck or latency goal in an existing pipeline, including during shipping. It investigates work that can be removed, reused, rebalanced, or moved to another validation stage. It edits when implementation is authorized.

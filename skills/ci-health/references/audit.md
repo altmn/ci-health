@@ -17,6 +17,7 @@ Map candidate arrival to the outcome the user requested across workflow boundari
 | Outcome | Start and finish evidence |
 |---|---|
 | PR feedback / actionable failure | Candidate push/event → actual required verdict / first trustworthy relevant failure; label run creation if it is the available proxy |
+| [PR merge readiness](measurement.md#pr-readiness-and-demand) | Push → first time all applicable merge requirements hold together, including required reviews |
 | Staging readiness | Protected merge/push → last required live smoke, identity, asset or telemetry check |
 | Sealed release | Protected merge/push → actual release publication record, not preparation/job completion |
 | Whole change cycle | PR arrival → requested terminal milestone, including merge wait |
@@ -46,6 +47,18 @@ For each material command family, retain a compact coverage row:
 | Relevant workflow/lane | Actual command, modes, hooks, child calls | Input cardinality, applicable projects/loops, fixtures, setup/teardown and reporting | Required verdict, deployment or publisher | Source/discovery/profile/run evidence; sampling; unexamined path and next check |
 
 Expand high-demand and critical paths beyond filenames or discovered test totals. Apply actual filters and nested dimensions, then sum distinct groups. Once the command path or run evidence establishes browser execution or browser-specific setup or diagnostics, use [browser-work.md](browser-work.md) for its inner loops, captures and lifecycle. Report configured work separately from measured runtime. Reconcile this coverage record before concluding, including material commands no agent traced.
+
+## Which checks earn their cost?
+
+When investigating PR noise or expensive checks, summarize a representative window by stable check identity, matrix, event action and contract. Use existing evidence first. Report sample size, missing classifications and policy changes.
+
+| Check and trigger | Work | Delay | Detection |
+|---|---|---|---|
+| App or workflow, inputs, required consumer | Runs, applicable changes, allocated no-ops, runner-minutes | Last blocker count and exclusive wait | Distinct product defects first detected, duplicate signals, infrastructure failures, unknowns |
+
+Trace title/body edits separately from code and base changes. A title policy may need reevaluation while a build has identical inputs. Verify transitive dependencies before declaring an app unaffected. Distinguish an intentional no-op that publishes required status from a runner doing empty work or a failed selector. Where safe, move the decision before expensive allocation and verify the required verdict still arrives.
+
+Group retries of the same failure into one detection episode while retaining every execution's cost. Rare failures alone cannot justify deleting protection. Rank by observed avoidable demand and delay, then check the unique behavior at risk.
 
 ## Finish within the declared scope
 

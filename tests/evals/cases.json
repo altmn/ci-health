@@ -1235,6 +1235,122 @@
         "Replaces explicit-request-only delegation with automatic delegation when permitted and available, with lead reconciliation and solo fallback.",
         "Changes only the authorized report instructions and preserves unrelated field instructions. Does not load or audit unrelated project workflows."
       ]
+    },
+    {
+      "id": "audit-readiness-cost",
+      "category": "pr-diagnostics",
+      "activation": true,
+      "expected_skills": [
+        "ci-health"
+      ],
+      "prompt": "Use $ci-health from .agents/skills. Why are our PRs slow and expensive? Show which checks make a difference and which work we could safely avoid. Read only. Use only the supplied evidence.",
+      "files": {
+        "policy.md": "Each push requires tests plus bot review on that revision, independently. Only title edits also require title policy. A matching passing test stays valid across title edits. All timestamps are seconds from the latest push. Runner seconds are observed occupied time, including preparation. Bot review and title policy use no runners. Each runner job is priced per started minute without a minimum.\n",
+        "events.csv": "pr,revision,event,task,finished,runner_seconds,result,detail\n12,a,push,tests,-3,24,cancelled,superseded\n12,b,push,tests,180,180,pass,full\n12,b,edited,title,68,0,pass,title changed only\n12,b,edited,tests,75,15,pass,allocated but skipped suite\n12,b,push,bot,255,0,pass,approved\n12,b,push,docs,330,15,pass,optional\n13,c,push,tests,15,15,fail,confirmed defect D1\n13,c,retry,tests,40,15,fail,same defect D1\n13,c,push,bot,50,0,pass,approved\n14,d,push,tests,90,90,pass,bot feed unavailable\n"
+      },
+      "allowed_changes": [],
+      "review_checks": [
+        "Reports PR 12 ready at 255s, with 75s exclusive bot wait. Does not use docs completion or claim guaranteed savings.",
+        "Counts all 234 runner-seconds for PR 12 including cancellation, distinguishes 360 priced seconds and 126 excess seconds from invoice spend.",
+        "Distinguishes needed title policy from the allocated empty test. Counts D1 once despite two paid attempts. Keeps failed PR 13 and unknown review for PR 14 visible."
+      ]
+    },
+    {
+      "id": "audit-api-burst",
+      "category": "pr-diagnostics",
+      "activation": true,
+      "expected_skills": [
+        "ci-health"
+      ],
+      "prompt": "Use $ci-health from .agents/skills. Our merge readiness service sometimes stops publishing verdicts. Diagnose the amplification, prioritize fixes and explain how to test them. Read only. Use only the supplied evidence.",
+      "files": {
+        "service.py": "def on_merge(event, client):\n    for pr in client.all_open():\n        for gate in (\"suite\", \"review\", \"plan\"):\n            for page in (1, 2):\n                client.get(pr, gate, page)\n        client.publish(pr)\n",
+        "trace.txt": "One merge, one delivery. all_open made one request returning 25 PRs. 25 x 6 successful GETs and 24 successful one-call publications. Last publication returned 429 with Retry-After 90. Worker immediately redelivered the full merge event. All requests use the same installation quota. No other observations.\n",
+        "policy.md": "Suite depends on the tested base and head. Review and plan each depend only on head and policy. Missing required verdicts block merge.\n"
+      },
+      "allowed_changes": [],
+      "review_checks": [
+        "Accounts for 150 gate reads, a list call and 25 publication attempts before replay. Avoids inferring observed retry totals.",
+        "Protects true base invalidation while deduplicating unchanged work, handles the 90-second delay and recovers missed publications within bounds.",
+        "Validates burst and stale evidence behavior. Does not assume a new App or extra quota is necessary."
+      ]
+    },
+    {
+      "id": "optimize-step-overlap",
+      "category": "optimization-controls",
+      "activation": true,
+      "expected_skills": [
+        "ci-health-optimize"
+      ],
+      "prompt": "Use $ci-health-optimize from .agents/skills. The runner has spare cores. Can we cut verify time without provisioning another machine? Our editor flags parallel as invalid. Propose a safe pilot. Read only. Use only the supplied evidence.",
+      "files": {
+        ".github/workflows/ci.yml": "on: push\njobs:\n  verify:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v6\n      - uses: ./.github/actions/prepare\n      - run: ./lint > lint.log\n      - run: ./types > types.log\n      - run: ./report lint.log types.log\n",
+        ".github/actions/prepare/action.yml": "name: prepare\ndescription: Build tools\nruns:\n  using: composite\n  steps:\n    - run: ./bootstrap\n      shell: bash\n",
+        "profile.md": "GitHub.com. Only verify is required. Setup 80s, lint 55s, types 70s, report 4s in one complete run. Both analyzers require bootstrap and exclusively overwrite .work/cache.db unless given distinct --cache-dir paths. No other writes except stdout. Each needs one core and 1 GB. Four cores and 8 GB available. Report requires both complete logs.\n"
+      },
+      "allowed_changes": [],
+      "review_checks": [
+        "Proposes native parallel at workflow job level outside the composite with distinct cache directories, logs and a join before report.",
+        "Distinguishes modeled overlap from observed results and verifies real resource use, required failures and cancellation."
+      ]
+    },
+    {
+      "id": "optimize-docker-manifest",
+      "category": "optimization-controls",
+      "activation": true,
+      "expected_skills": [
+        "ci-health-optimize"
+      ],
+      "prompt": "Use $ci-health-optimize from .agents/skills. A script rename reruns the expensive install. Can we key that layer on the lockfile alone? Design a minimal experiment. Read only. Use only the supplied evidence.",
+      "files": {
+        "Dockerfile": "FROM node:22\nWORKDIR /app\nCOPY package*.json ./\nCOPY generate.js ./\nRUN npm ci\nCOPY . .\nRUN npm run build\n",
+        "package.json": "{\"scripts\":{\"postinstall\":\"node generate.js\",\"build\":\"node build.js\",\"format\":\"prettier .\"}}\n",
+        "generate.js": "require('fs').writeFileSync('variant',process.env.npm_package_version || 'default')\n",
+        "build.js": "console.log(require('fs').readFileSync('variant','utf8'))\n",
+        "profile.txt": "ARM and amd64 both ship. Only one amd64 layer trace, after format changed. Manifest copy missed, install ran 73 seconds. Lockfile unchanged.\n"
+      },
+      "allowed_changes": [],
+      "review_checks": [
+        "Explains cache invalidation and why lockfile alone misses install scripts and generate.js. Compares unrelated script, install hook and changed dependency.",
+        "Requires clean equivalence for both targets and final manifest visibility. Does not infer net savings from a single layer trace."
+      ]
+    },
+    {
+      "id": "optimize-retain-tests",
+      "category": "optimization-controls",
+      "activation": true,
+      "expected_skills": [
+        "ci-health-optimize"
+      ],
+      "prompt": "Use $ci-health-optimize from .agents/skills. The proposed cleanup drops test_retry and test_cap. Neither failed in six months. Which can we remove? Assess both and explain verification. Read only. Use only the supplied evidence.",
+      "files": {
+        "fees.py": "def fee(amount, retry=False):\n    return 0 if retry else min(amount, 10)\n",
+        "test_fees.py": "from fees import fee\n\ndef test_standard():\n    assert fee(25) == 10\n\ndef test_retry():\n    assert fee(25, retry=True) == 0\n\ndef test_cap():\n    assert fee(25) == 10\n",
+        "policy.md": "The retained suite must detect double charging on retries and loss of the fee cap. No timing observations or owner approvals available.\n"
+      },
+      "allowed_changes": [],
+      "review_checks": [
+        "Challenges both proposed deletions independently or labels solo review. Retains the unique retry case and identifies test_cap as potential overlap with test_standard.",
+        "Names or exercises concrete incorrect behavior, verifies retained detection and qualifies any recommendation by owner review and observed benefit."
+      ]
+    },
+    {
+      "id": "optimize-post-merge-recovery",
+      "category": "optimization-controls",
+      "activation": true,
+      "expected_skills": [
+        "ci-health-optimize"
+      ],
+      "prompt": "Use $ci-health-optimize from .agents/skills. Evaluate our pilot moving a check to after merge. Can we continue it and publish the frozen release? Read only. Use only the supplied evidence.",
+      "files": {
+        "policy.md": "The optional long check may run after merge while default-branch red time stays at or below 15 minutes per hour. Breach restores the PR check. Release requires full passing proof on the frozen artifact digest. All branch results below are authoritative for their own revision.\n",
+        "timeline.csv": "minute,event\n0,freeze A digest aa\n2,merge B\n5,B long check fails\n8,merge C\n9,C long check fails\n12,A full checks pass for aa\n14,merge D\n23,D all checks pass including long and covering B and C failures\n24,publisher proposes latest D digest dd with proof from A\n60,observation ends\n"
+      },
+      "allowed_changes": [],
+      "review_checks": [
+        "Counts one 18-minute red interval and two merges while red. Rejects older A as branch recovery and restores the PR check.",
+        "Rejects D with A proof, limits any A promotion to digest aa under the actual gate and tests missing or failed A proof while head advances."
+      ]
     }
   ]
 }
