@@ -620,7 +620,8 @@ def validate_evidence(evidence, run_ids):
     return evidence["runs"]
 
 
-def summarize(manifest, data, rates=None, evidence=None):
+def _summary_parts(manifest, data, rates=None, evidence=None):
+    """Build the original v1 report and keep job-level prices separate."""
     rates = validate_rates(rates)
     evidence = validate_evidence(evidence, [run["id"] for run in data["runs"]])
     jobs_by_run, job_outcomes, step_outcomes = defaultdict(list), defaultdict(list), defaultdict(list)
@@ -684,7 +685,6 @@ def summarize(manifest, data, rates=None, evidence=None):
         "step_duration_seconds_by_outcome": {key: distribution(step_outcomes[key]) for key in step_counts},
         "cost": {"kind": "rate-card estimate, not invoice", "currency": rates["currency"] if rates else None,
                  "rate_card": rates, "known_estimated_cost": known_cost if rates else None,
-                 "billing_overhead": billing_overhead(data, prices, manifest["complete"]) if rates else None,
                  "unknown_cost_jobs": unknown_cost, "status_counts": dict(price_counts),
                  "total_estimated_cost": known_cost if rates and manifest["complete"] and not unknown_cost else None},
         "run_rows": rows,
@@ -694,7 +694,14 @@ def summarize(manifest, data, rates=None, evidence=None):
                         "No exact eligible queue, required-verdict or billing timing is inferred from REST.",
                         "Nearest-rank percentiles; small samples do not establish stable tail behavior.",
                         "Strata and declared workload evidence do not prove causal equivalence."],
-    }
+    }, prices
+
+
+def summarize(manifest, data, rates=None, evidence=None):
+    """Detailed local report. Job names may contain private matrix inputs."""
+    report, prices = _summary_parts(manifest, data, rates, evidence)
+    report["cost"]["billing_overhead"] = billing_overhead(data, prices, manifest["complete"]) if rates else None
+    return report
 
 
 def validate_summary(report):
@@ -903,10 +910,7 @@ def compare(before, after, strata=STRATA, paired=False):
                             "Per-run means are not per-candidate costs when triggers duplicate work."]}
 
 
-def emit(value, output=None, forbidden_roots=()):
-    if output is None:
-        print(json.dumps(value, indent=2, sort_keys=True, allow_nan=False))
-        return
+def write_report(value, output, forbidden_roots=()):
     path = external_destination(output)
     if any(path.is_relative_to(Path(root).resolve()) for root in forbidden_roots):
         raise MeasurementError("Do not write reports inside immutable captures")
@@ -930,7 +934,7 @@ def parser():
     summary.add_argument("capture")
     summary.add_argument("--rates", help="Explicit ci-health.rates/v1 JSON")
     summary.add_argument("--evidence", help="Optional ci-health.evidence/v1 JSON keyed by run ID")
-    summary.add_argument("--out", help="New absolute JSON path outside Git and the capture")
+    summary.add_argument("--out", help="New absolute JSON path outside Git and the capture. Include job-family overhead with --rates")
     comparison = commands.add_parser("compare", help="Compare compatible complete summaries without causal claims")
     comparison.add_argument("baseline")
     comparison.add_argument("candidate")
@@ -961,15 +965,26 @@ def main(argv=None):
             evidence = read_json(args.evidence) if args.evidence else None
             if args.evidence and not isinstance(evidence, dict):
                 raise MeasurementError("Evidence needs ci-health.evidence/v1 and a runs object")
-            report = summarize(manifest, data, read_json(args.rates) if args.rates else None, evidence)
-            report["provenance"] = {"capture_manifest_sha256": digest(Path(args.capture) / "capture.json"),
+            rates = read_json(args.rates) if args.rates else None
+            provenance = {"capture_manifest_sha256": digest(Path(args.capture) / "capture.json"),
                 "rate_file_sha256": digest(args.rates) if args.rates else None,
                 "evidence_file_sha256": digest(args.evidence) if args.evidence else None}
-            emit(report, args.out, (args.capture,))
-            return 0 if report["complete"] else 2
+            if args.out is not None:
+                detailed = summarize(manifest, data, rates, evidence)
+                detailed["provenance"] = provenance
+                write_report(detailed, args.out, (args.capture,))
+            else:
+                # Keep the original stdout contract without exporting job names to logs.
+                summary, _ = _summary_parts(manifest, data, rates, evidence)
+                summary["provenance"] = provenance
+                print(json.dumps(summary, indent=2, sort_keys=True, allow_nan=False))
+            return 0 if manifest["complete"] else 2
         report = compare(read_json(args.baseline), read_json(args.candidate), tuple(args.strata.split(",")), args.paired)
         report["provenance"] = {"baseline_sha256": digest(args.baseline), "candidate_sha256": digest(args.candidate)}
-        emit(report, args.out)
+        if args.out is None:
+            print(json.dumps(report, indent=2, sort_keys=True, allow_nan=False))
+        else:
+            write_report(report, args.out)
         return 0
     except (MeasurementError, OSError, ValueError, TypeError, KeyError, subprocess.TimeoutExpired) as exc:
         print(f"ci-health: {exc}", file=sys.stderr)

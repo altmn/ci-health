@@ -143,7 +143,7 @@ Thus the minimum is applied before rounding to the quantum. Pricing uses decimal
 
 ### Billing overhead
 
-With a rate card, `summarize` adds `cost.billing_overhead.overall` and `cost.billing_overhead.by_job_family`. Without rates, `billing_overhead` is null. Earlier v1 reports can omit it. Comparison uses the same per-run metrics as before.
+Use `summarize --rates CARD --out FILE` to include `cost.billing_overhead.overall` and `cost.billing_overhead.by_job_family` in an owner-only file. Without rates the file records null for `billing_overhead`. Standard output retains the earlier v1 format and omits this breakdown to keep job names out of logs. Treat both formats as private. Comparison uses the same per-run metrics as before.
 
 Families group non-skipped physical jobs by exact workflow path, event and displayed job name, in descending order of observed overhead cost. Missing labels remain null. Check matrix identity, renames and actual work before interpreting a group as one logical check. Treat names as private. Each breakdown reports `priced_jobs`, `unknown_cost_jobs` and `complete`. An incomplete capture or any unpriced job in the group makes its breakdown partial.
 

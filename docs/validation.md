@@ -17,7 +17,9 @@ The traces showed reads of relevant staged references. The automatic entrypoint 
 
 The case manifest SHA-256 was `a4b27390e1f57cba0c0555db605166f8a3066851d90375085c83e7c3224eb201`. SHA-256 of the sorted, compact JSON `instruction_sha256_by_skill` map was `047e75ff0569690488831faf654d3abaeb17f93578aa95f5a4bc26ed26f41862` for the first three rows and `a2694be8ef969e3b280715e6b1758f2655f5a27611ded85d89d1a5732e68e32a` for the last three. Both sets used identical instructions. The helper changed between sets and after review. None of these trials invoked it.
 
-The final helper SHA-256 was `6385efdc6bfddcfb69471ab3c697d49134e4ae56ac47aa031fb18c010efa674f`. Initial fixture identity comparisons raced concurrent edits. All 101 offline tests passed with settled files on Python 3.15.3, including minimum and rounding accounting, partial pricing, v1 comparison compatibility and simulated throttling. A separate CLI check exposed forced color formatting in headers and JSON. The helper now disables color for its own subprocess. A live read of one GitHub Actions run list with forced color settings succeeded.
+The final helper SHA-256 was `036e178ce9d8125a841891ac07d012f7e3195047e7335e0d0de305de04763ebe`. Initial fixture identity comparisons raced concurrent edits. All 102 offline tests passed with settled files on Python 3.15.3, including minimum and rounding accounting, partial pricing, v1 comparison compatibility and simulated throttling. A separate CLI check exposed forced color formatting in headers and JSON. The helper now disables color for its own subprocess. A live read of one GitHub Actions run list with forced color settings succeeded.
+
+CodeQL flagged the detailed breakdown flowing to standard output. We restricted it to the owner-only report requested via `--out` and updated the helper reference after the behavioral trials. An offline CLI regression verified private job names were absent from both console streams, the file retained the breakdown with restricted permissions, and all remaining fields matched stdout.
 
 ## Inspection completeness — 2026-12-12
 

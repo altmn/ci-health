@@ -261,6 +261,25 @@ class CollectionTests(unittest.TestCase):
                     self.assertGreater(result["counts"]["raw_responses"], 0)
                     self.assertTrue((output / "checksums.sha256").exists())
 
+    def test_named_overhead_goes_only_to_private_report(self):
+        record = {**job(seconds=15), "name": "internal-matrix-entry"}
+        capture, _ = self.capture(FakeAPI(jobs={(1, 1): [record]}))
+        card = capture.parent / "rates.json"
+        card.write_text(json.dumps(rates()))
+        args = ["summarize", str(capture), "--rates", str(card)]
+        destination = capture.parent / "report.json"
+        with patch.object(ci.sys, "stdout", new_callable=io.StringIO) as stdout, \
+                patch.object(ci.sys, "stderr", new_callable=io.StringIO) as stderr:
+            self.assertEqual(ci.main(args), 0)
+            self.assertEqual(ci.main(args + ["--out", str(destination)]), 0)
+        self.assertNotIn(record["name"], stdout.getvalue() + stderr.getvalue())
+        self.assertEqual(destination.stat().st_mode & 0o077, 0)
+        saved = json.loads(destination.read_text())
+        family = saved["cost"].pop("billing_overhead")["by_job_family"][0]
+        self.assertEqual(family["job_name"], record["name"])
+        self.assertEqual(family["priced_subset"]["rounding_seconds"], 45)
+        self.assertEqual(saved, json.loads(stdout.getvalue()))
+
     def test_cli_evidence_shapes_use_typed_error_without_report(self):
         capture, _ = self.capture(FakeAPI())
         evidence = capture.parent / "evidence.json"
