@@ -51,6 +51,8 @@ For resource remedies, inspect bytes/inodes, CPU quota and memory before mutatio
 
 Cache timing model: `hit = lookup + transfer + extraction + validation + residual work`; `miss = lookup + normal work + save`. Compare their observed weighted mean against uncached execution. A high hit percentage is not itself a performance benefit.
 
+For E11, compare Docker layer traces after separate edits to an unrelated `package.json` script, an active install hook and a locked dependency. Check which inputs the installer and workspace scripts actually read. Narrow the install layer only if true inputs still invalidate it, later stages see the complete updated manifest and representative builds on each target match clean builds. A lockfile alone can miss lifecycle changes.
+
 ## Parallelism, resources and runtime: E14–E24
 
 | ID / symptom | Establish cause; reject misleading explanations | Remedy and validation |

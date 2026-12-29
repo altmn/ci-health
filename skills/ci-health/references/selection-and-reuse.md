@@ -138,6 +138,8 @@ Slow runtime, similar names, unchanged line coverage, LOC ratios and no recent f
 - Measured runtime/maintenance benefit and lost diagnostic precision.
 - Contract-owner review and restoration route if audits find a gap.
 
+Before removing tests, give an [independent reviewer](inspection.md#delegate-and-reconcile) the candidate list and retained suite when available. Ask them to defend each test with a defect the retained suite might miss. For example, two login tests may differ only in whether an expired session can still authorize a payment. Replay credible counterexamples against both suites, record each disposition and keep unique or unresolved cases. If working alone, perform the same challenge and identify it as self-review. Reviewer silence supplies no evidence of overlap.
+
 Remove tautologies and demonstrated overlap while preserving independent negative cases, recovery, security and boundary behavior. Interpret surviving/equivalent/invalid mutants, timeouts and denominator changes; neither coverage nor mutation score alone authorizes deletion. [Stryker outcomes](https://stryker-mutator.io/docs/mutation-testing-elements/mutant-states-and-metrics/)
 
 Repair valuable flaky tests. Quarantine is an explicit temporary exception with owner, expiry, continued execution and necessary replacement protection. A passing retry does not prove the product correct; maintain first-pass and final-outcome metrics. Test-line budgets can expose growth, but do not prove what to remove.

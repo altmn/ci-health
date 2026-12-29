@@ -340,11 +340,75 @@ class SummaryTests(unittest.TestCase):
         card["rates"][0]["minimum_seconds"] = 180
         self.assertAlmostEqual(ci.price_job(job(seconds=1), card)["amount"], .03)
 
+    def test_four_short_jobs_run_for_one_minute_but_bill_four(self):
+        jobs = [job(i, seconds=15) for i in range(4)]
+        jobs.append(job(4, seconds=-1, outcome="skipped"))
+        summary = ci.summarize(manifest(), {"runs": [run()], "jobs": jobs}, rates())
+        overhead = summary["cost"]["billing_overhead"]
+        overall = overhead["overall"]
+        self.assertTrue(overall["complete"])
+        self.assertEqual(overall["priced_jobs"], 4)
+        self.assertEqual(overall["unknown_cost_jobs"], 0)
+        self.assertEqual(len(overhead["by_job_family"]), 1)
+        subset = overall["priced_subset"]
+        self.assertEqual(overhead["by_job_family"][0]["priced_subset"], subset)
+        self.assertEqual(subset["runner_seconds"], 60)
+        self.assertEqual(subset["estimated_billable_seconds"], 240)
+        self.assertEqual(subset["minimum_seconds"], 0)
+        self.assertEqual(subset["rounding_seconds"], 180)
+        self.assertEqual(subset["overhead_seconds"], 180)
+        self.assertAlmostEqual(subset["rounding_cost"], .03)
+        self.assertAlmostEqual(subset["overhead_share_of_cost"], .75)
+
+    def test_overhead_separates_minimum_from_rounding_and_ranks_by_cost(self):
+        card = rates()
+        card["rates"][0]["minimum_seconds"] = 90
+        runs = [run(), {**run(2), "event": "push"}, {**run(3), "path": "other.yml"}]
+        jobs = [job(seconds=120), job(11, 2, 30, "cancelled"), job(12, 3, 60),
+                {**job(13, seconds=80), "name": "other"}]
+        overhead = ci.summarize(manifest(), {"runs": runs, "jobs": jobs}, card)["cost"]["billing_overhead"]
+        rows = overhead["by_job_family"]
+        self.assertEqual(len(rows), 4)
+        self.assertEqual(rows[0]["event"], "push")
+        self.assertEqual(rows[1]["workflow_path"], "other.yml")
+        self.assertEqual(rows[2]["job_name"], "other")
+        top = rows[0]["priced_subset"]
+        self.assertEqual(top["minimum_seconds"], 60)
+        self.assertEqual(top["rounding_seconds"], 30)
+        self.assertEqual(top["overhead_seconds"], 90)
+        self.assertAlmostEqual(top["minimum_cost"], .01)
+        self.assertAlmostEqual(top["rounding_cost"], .005)
+        self.assertAlmostEqual(top["overhead_cost"], .015)
+        self.assertEqual(rows[3]["priced_subset"]["overhead_cost"], 0)
+
+    def test_overhead_discloses_unpriced_jobs_and_incomplete_captures(self):
+        jobs = [job(), job(11, labels=["other"]), {**job(12, seconds=None), "name": "pending"}]
+        summary = ci.summarize(manifest(False), {"runs": [run()], "jobs": jobs}, rates())
+        overhead = summary["cost"]["billing_overhead"]
+        self.assertFalse(overhead["overall"]["complete"])
+        self.assertEqual(overhead["overall"]["unknown_cost_jobs"], 2)
+        self.assertEqual(overhead["overall"]["priced_subset"]["runner_seconds"], 30)
+        self.assertEqual(overhead["by_job_family"][0]["unknown_cost_jobs"], 1)
+        self.assertIsNone(overhead["by_job_family"][1]["priced_subset"])
+        partial = ci.summarize(manifest(False), {"runs": [run()], "jobs": [job()]}, rates())
+        self.assertFalse(partial["cost"]["billing_overhead"]["by_job_family"][0]["complete"])
+        self.assertIsNone(report()["cost"]["billing_overhead"])
+        free = rates()
+        free["rates"][0]["per_minute"] = 0
+        self.assertIsNone(report(rate=free)["cost"]["billing_overhead"]["overall"]["priced_subset"]["overhead_share_of_cost"])
+
+    def test_billing_breakdown_is_optional_for_v1_comparisons(self):
+        old = report(rate=rates())
+        del old["cost"]["billing_overhead"]
+        new = report(rate=rates())
+        self.assertEqual(ci.compare(old, new)["baseline_weighted_means"]["estimated_cost"]["relative_change"], 0)
+
     def test_missing_and_ambiguous_rates_stay_unknown(self):
         card = rates()
         card["rates"].append({**card["rates"][0], "id": "also-linux"})
         summary = report(rate=card)
         self.assertIsNone(summary["cost"]["total_estimated_cost"])
+        self.assertIsNone(summary["cost"]["billing_overhead"]["overall"]["priced_subset"])
         self.assertEqual(summary["cost"]["status_counts"], {"ambiguous_rate": 1})
         self.assertEqual(ci.price_job(job(labels=["windows-latest"]), rates())["status"], "unmatched_rate")
 
@@ -598,12 +662,82 @@ class SafetyTests(unittest.TestCase):
 
     def test_gh_command_is_get_and_transient_retries_bounded(self):
         failure = subprocess.CompletedProcess([], 1, "", "gh: unavailable (HTTP 503)")
-        with patch.object(ci.shutil, "which", return_value="/reviewed/gh"), patch.object(ci.subprocess, "run", return_value=failure) as invoke, patch.object(ci.time, "sleep"):
+        with patch.object(ci.shutil, "which", return_value="/reviewed/gh"), patch.object(ci.subprocess, "run", return_value=failure) as invoke, patch.object(ci.time, "sleep") as sleep:
             with self.assertRaises(ci.MeasurementError):
                 ci.GitHub().get("repos/owner/repo/actions/runs", {})
             self.assertEqual(invoke.call_count, 4)
+            self.assertEqual([call.args[0] for call in sleep.call_args_list], [1, 2, 4])
             command = invoke.call_args.args[0]
             self.assertEqual(command[command.index("--method")+1], "GET")
+            self.assertIn("--include", command)
+
+
+class RateLimitTests(unittest.TestCase):
+    def setUp(self):
+        with patch.object(ci.shutil, "which", return_value="gh"):
+            self.api = ci.GitHub()
+        self.invoke = self.enterContext(patch.object(ci.subprocess, "run"))
+        self.sleep = self.enterContext(patch.object(ci.time, "sleep"))
+        self.enterContext(patch.object(ci.time, "time", return_value=1000.5))
+        self.enterContext(patch.object(ci.time, "monotonic", return_value=100))
+
+    @staticmethod
+    def response(status, headers="", body="{}", error=""):
+        output = f"HTTP/2.0 {status} Status\nSet-Cookie: private-example\r\n{headers}\r\n{body}"
+        return subprocess.CompletedProcess([], int(status >= 400), output, error)
+
+    def test_waits_for_both_server_deadlines_and_discards_response_headers(self):
+        self.invoke.side_effect = [
+            self.response(403, "retry-After: 7\r\nX-RateLimit-Remaining: 0\r\nx-ratelimit-reset: 1015\r\n"),
+            self.response(429, "Retry-After: 20\nX-RateLimit-Remaining: 33\nX-RateLimit-Reset: 9999\n"),
+            self.response(200, body='{"ok": true}'),
+        ]
+        self.assertEqual(self.api.get("runs", {}), {"ok": True})
+        self.assertEqual([call.args[0] for call in self.sleep.call_args_list], [16, 20])
+
+    def test_force_color_cannot_obscure_headers_or_json(self):
+        self.invoke.return_value = self.response(200)
+        with patch.dict(ci.os.environ, {"CLICOLOR_FORCE": "1", "GH_FORCE_TTY": "80"}):
+            self.api.get("runs", {})
+            self.assertEqual(self.invoke.call_args.kwargs["env"]["NO_COLOR"], "1")
+            self.assertEqual(self.invoke.call_args.kwargs["env"]["GH_FORCE_TTY"], "80")
+
+    def test_last_successful_request_delays_next_read_only(self):
+        self.invoke.side_effect = [self.response(200, "x-ratelimit-remaining: 0\nx-ratelimit-reset: 1199\n"),
+                                   self.response(200)]
+        self.api.get("runs", {})
+        self.sleep.assert_not_called()
+        self.api.get("jobs", {})
+        self.sleep.assert_called_once_with(200)
+
+    def test_http_date_and_timeout_backoff(self):
+        self.invoke.side_effect = [self.response(503, "Retry-After: Thu, 01 Jan 1970 00:17:00 GMT\n"),
+                                   subprocess.TimeoutExpired("gh", 90), self.response(200)]
+        self.api.get("runs", {})
+        self.assertEqual([call.args[0] for call in self.sleep.call_args_list], [20, 2])
+
+    def test_secondary_limit_fallback_is_exponential_and_budget_is_shared(self):
+        secondary = self.response(403, error="gh: secondary rate limit (HTTP 403)")
+        self.invoke.side_effect = [secondary, self.response(429), self.response(200),
+                                   self.response(429, "Retry-After: 121\n")]
+        self.api.get("runs", {})
+        with self.assertRaisesRegex(ci.MeasurementError, "wait budget"):
+            self.api.get("jobs", {})
+        self.assertEqual([call.args[0] for call in self.sleep.call_args_list], [60, 120])
+        self.assertEqual(self.invoke.call_count, 4)
+
+    def test_permission_failure_and_oversized_delay_stop_without_private_payload(self):
+        self.invoke.side_effect = [
+            self.response(403, body="private-body", error="private-error"),
+            self.response(429, "Retry-After: 3600\n"),
+            self.response(429, "Retry-After: private-bad-date\n"),
+            self.response(200, "x-ratelimit-remaining: 0\nRetry-After: " + "9" * 320 + "\n"),
+        ]
+        for message in ("HTTP 403", "wait budget", "Invalid GitHub", "Invalid GitHub"):
+            with self.assertRaisesRegex(ci.MeasurementError, message) as raised:
+                self.api.get("runs", {})
+            self.assertNotIn("private", str(raised.exception))
+        self.sleep.assert_not_called()
 
 
 if __name__ == "__main__":

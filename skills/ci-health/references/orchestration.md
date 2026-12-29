@@ -138,6 +138,14 @@ For an approximately homogeneous pool, `offered load ≈ arrival rate × mean oc
 - **Resolve:** small manifests, batched reads, bounded polling and conditional bulky diagnostics; preserve candidate/run/attempt identity.
 - **Validate:** absent/duplicate/delayed/failed reports yield correct status; measure reporting demand and verdict latency separately.
 
+### When API limits delay or break checks
+
+Trace each triggering event through bots, readiness checks and polling loops. Group requests by caller, endpoint and actual quota pool using sanitized identifiers. Count PRs revisited, pages, polling rounds and retries per event. Compare with observed requests, throttle responses, missing verdicts and recovery time. A merge that revisits 30 open PRs twice at two calls per PR implies 120 calls before retries. Verify the loop actually ran.
+
+Check which inputs changed before narrowing fanout. Base movement can invalidate many PRs. Coalesce duplicate events, refresh affected candidates, and reconcile missed events with bounded catch-up. Test a burst, a real base invalidation and lost or delayed events. Stale or missing evidence must remain nonpassing.
+
+Verify the provider's current limits and how credentials share them. Honor retry and reset signals within a bounded budget, stop on durable permission failures and keep diagnostics within quota. Consider a separate App only for justified remaining demand after verifying quota isolation, permissions and authorization.
+
 ## O18. Work disappears before entering the queue
 
 - **Prove:** reconcile source events → creation → admission → publication; inspect provider limits, disabled workflows, token restrictions, fork approval and webhook errors.

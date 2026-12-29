@@ -43,6 +43,16 @@ Name both endpoints before comparing latency. Candidate push/event → required 
 
 PR arrival → publication additionally includes time waiting for merge. Keep that whole change-cycle clock alongside PR and protected-push clocks when the user asks about the full experience. Label run-created proxies when push timestamps are unavailable. Configuration activation, staging, artifact publication and production promotion are separate outcomes; none implies another. An observed first-attempt success qualifies its named scenario, not an arbitrary future cloud worst case or a tail percentile. Carry missing scenarios and observed budget margin in the [acceptance ledger](experiments.md#scenario-acceptance-ledger).
 
+## PR readiness and demand
+
+For PR latency or cost, join runs to PRs and revisions with explicit candidate mappings. Supplement the [run-level helper](helper-schema.md#summary-semantics) with push, policy, check and review histories. For each push, record the required CI verdict and the first instant all merge requirements held together on that candidate. Include human or automated reviews only when binding. Reconstruct dismissals, base changes and stale results. Distinguish queue admission, combined-tree validation and actual merge when applicable.
+
+Identify what held up readiness last. For independent gates, measure the final interval with only that gate outstanding. If tests pass at minute 5, required AI review at 7 and optional lint at 9, readiness is 7 and review alone accounts for 2 minutes. Record ties jointly. Trace serial dependencies and gate publication separately to avoid double counting. Exclusive wait alone cannot predict savings.
+
+Report blocker frequency and exclusive wait, plus median and tail readiness with denominators. Separate final revisions from all pushes. Show superseded, failing, unresolved and unknown cases alongside successes. Label merged-only samples and their omissions. Missing policy history or timestamps can leave readiness or attribution unknown.
+
+For machine time per PR, sum each physical job once across its workflows, revisions and attempts, including cancelled and superseded work. Separate shared merge-group demand and unmapped work. Report mapping coverage and keep incomplete totals unknown.
+
 ## Evidence to retain
 
 Keep append-only raw captures, normalized row data, calculation version, configuration snapshot, and a checksum inventory. A Markdown summary alone is not a reproducible baseline.
@@ -97,6 +107,8 @@ estimated_compute = sum(ceil(max(d,m)/q)*q / 60 * r)
 ```
 
 The helper applies the minimum before quantum rounding, as shown; verify that this matches the provider's rule and billing boundary, or calculate incompatible pricing separately. Record rate-card date, effective period, currency, SKU mapping, minimum, and quantum. Ambiguous or missing mapping produces unknown cost, not free execution. Label this job-interval estimate; retain provider-metered amounts separately. Current GitHub hosted pricing rounds per job to minutes, but verify the applicable service and deployment. [Runner pricing](https://docs.github.com/en/billing/reference/actions-runner-pricing)
+
+For many short jobs, rank check families by estimated excess billable seconds and cost. Separate the uplift to the minimum from subsequent rounding. Four 15-second jobs with no minimum and a 60-second quantum occupy 60 runner-seconds but price as 240. The extra 180 seconds are 75% of priced time. Test consolidation against isolation, failure visibility and elapsed feedback before projecting savings.
 
 Include recurring image preparation, idle provisioned self-hosted capacity, failed boots, storage, transfer, registries, remote builds, live API/model calls, and operations effort where relevant. Distinguish spend from labor/opportunity allocation. Quantify reduced demand even when commitments make the immediate bill unchanged. GitHub's [billing reports](https://docs.github.com/en/billing/reference/billing-reports) are aggregated exports; reconcile only at their supported grain.
 
