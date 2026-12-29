@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.2 - 2026-12-29
+
+- Update both Python setup steps to `actions/setup-python` 7.1.0 and both CodeQL steps to `github/codeql-action` 4.39.5.
+- Keep the same Python test coverage, scanning languages and workflow permissions. The skills and measurement helper are unchanged.
+
 ## 0.5.1 - 2026-12-29
 
 - Update all existing global installations during production releases and verify each host's links and installed files.
