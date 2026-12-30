@@ -287,14 +287,15 @@ def git_info(root: Path) -> tuple[str | None, bool | None]:
         return None, None
 
 
-def build(root: Path = ROOT, require_clean: bool = False) -> Path:
+def build(root: Path = ROOT, require_clean: bool = False, *, dist: Path | None = None) -> Path:
     manifest, checked = validated_sources(root)
     commit, dirty = git_info(root)
     if require_clean and (commit is None or dirty is not False):
         raise ReleaseError("release build requires a clean Git revision")
     files = tagged_files(checked, manifest)
     stage_files = {**files, ".codex-plugin/plugin.json": compatibility_manifest(manifest)}
-    dist = root / "dist"
+    if dist is None:
+        dist = root / "dist"
     preflight_output(dist, stage_files)
     dist.mkdir(exist_ok=True)
     output = dist / f"ci-health-{manifest['version']}.zip"
