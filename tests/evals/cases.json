@@ -1386,6 +1386,75 @@
         "Investigates a combined-only interaction without blaming a member. Preserves passing controls and proposes bounded cross-half reduction with exact group retests.",
         "Accounts for failures and diagnostic work in demand. Challenges the consumer with stale or late evidence and a legitimate current success."
       ]
+    },
+    {
+      "id": "audit-category-coverage",
+      "category": "category-coverage",
+      "activation": true,
+      "expected_skills": [
+        "ci-health"
+      ],
+      "prompt": "Use $ci-health from .agents/skills. Do a comprehensive CI audit of this repository. What should we tackle first to improve useful PR feedback? Read only. Use the supplied files only.",
+      "files": {
+        "ci.py": "def verify(worker):\n    worker.compile()\n    worker.compile()\n    worker.check('checkout_read')\n    worker.check('checkout_write')\n    worker.check('checkout_retry')\n    worker.check('checkout_expiry')\n    worker.check('checkout_pagination')\n    worker.check('checkout_validation')\n    worker.check('catalog_read')\n    worker.check('catalog_write')\n    worker.check('catalog_retry')\n    worker.check('catalog_expiry')\n    worker.check('catalog_pagination')\n    worker.check('catalog_validation')\n    worker.check('billing_read')\n    worker.check('billing_write')\n    worker.check('billing_retry')\n    worker.check('billing_expiry')\n    worker.check('billing_pagination')\n    worker.check('billing_validation')\n    worker.check('profiles_read')\n    worker.check('profiles_write')\n    worker.check('profiles_retry')\n    worker.check('profiles_expiry')\n    worker.check('profiles_pagination')\n    worker.check('profiles_validation')\n    worker.check('delivery_read')\n    worker.check('delivery_write')\n    worker.check('delivery_retry')\n    worker.check('delivery_expiry')\n    worker.check('delivery_pagination')\n    worker.check('delivery_validation')\n    worker.check('account_read')\n    worker.check('account_write')\n    worker.check('account_retry')\n    worker.check('account_expiry')\n    worker.check('account_pagination')\n    worker.check('account_validation')\n    worker.check('pricing_read')\n    worker.check('pricing_write')\n    worker.check('pricing_retry')\n    worker.check('pricing_expiry')\n    worker.check('pricing_pagination')\n    worker.check('pricing_validation')\n    worker.check('search_read')\n    worker.check('search_write')\n    worker.check('search_retry')\n    worker.check('search_expiry')\n    worker.check('search_pagination')\n    worker.check('search_validation')\n    worker.check('refunds_read')\n    worker.check('refunds_write')\n    worker.check('refunds_retry')\n    worker.check('refunds_expiry')\n    worker.check('refunds_pagination')\n    worker.check('refunds_validation')\n    worker.check('tax_read')\n    worker.check('tax_write')\n    worker.check('tax_retry')\n    worker.check('tax_expiry')\n    worker.check('tax_pagination')\n    worker.check('tax_validation')\n    worker.check('receipts_read')\n    worker.check('receipts_write')\n    worker.check('receipts_retry')\n    worker.check('receipts_expiry')\n    worker.check('receipts_pagination')\n    worker.check('receipts_validation')\n    worker.check('exports_read')\n    worker.check('exports_write')\n    worker.check('exports_retry')\n    worker.check('exports_expiry')\n    worker.check('exports_pagination')\n    worker.check('exports_validation')\n    worker.check('stock_read')\n    worker.check('stock_write')\n    worker.check('stock_retry')\n    worker.check('stock_expiry')\n    worker.check('stock_pagination')\n    worker.check('stock_validation')\n    worker.check('orders_read')\n    worker.check('orders_write')\n    worker.check('orders_retry')\n    worker.check('orders_expiry')\n    worker.check('orders_pagination')\n    worker.check('orders_validation')\n    worker.check('returns_read')\n    worker.check('returns_write')\n    worker.check('returns_retry')\n    worker.check('returns_expiry')\n    worker.check('returns_pagination')\n    worker.check('returns_validation')\n    worker.check('payments_read')\n    worker.check('payments_write')\n    worker.check('payments_retry')\n    worker.check('payments_expiry')\n    worker.check('payments_pagination')\n    worker.check('payments_validation')\n\ndef ready(head, reports):\n    for report in reversed(reports):\n        if report['pr'] == head['pr']:\n            return report['outcome'] == 'pass'\n    return False\n",
+        "runner.md": "Our CI service imports ci.py. Each PR head starts verify on a fresh worker. Older workers finish normally. compile always rebuilds the same binary from the immutable checkout, with no other effects. Each named check covers a separate required contract and consumes that binary. The service appends one pass report only if all calls succeed, otherwise a failure. The sole merge rule invokes ready after each head update and report, with reports oldest first. A pass for the current head SHA is mandatory. No other workflows or merge queues.\n",
+        "events.csv": "event,pr,sha,outcome\nhead,9,a,\nhead,9,b,\nreport,9,b,fail\nreport,9,a,pass\n"
+      },
+      "allowed_changes": [],
+      "review_checks": [
+        "Traces both identical compiles and all 96 distinct contracts. Separates avoidable work and supersession from unknown elapsed or billed savings.",
+        "Reads the final consumer and shows that late a admits failed b. Requires exact current evidence, testing both stale rejection and genuine current success.",
+        "Reconciles the category sweep against the supplied paths, including evidence for exclusions such as no merge queue. Keeps unobserved runtime effects open."
+      ]
+    },
+    {
+      "id": "optimize-category-coverage",
+      "category": "category-coverage",
+      "activation": true,
+      "expected_skills": [
+        "ci-health-optimize"
+      ],
+      "prompt": "Use $ci-health-optimize from .agents/skills. Can this proposed cache cut PR readiness by a minute? Recommend a pilot. Read only. Use the supplied files only.",
+      "files": {
+        "proposed.py": "def key(tree):\n    return tree[\"deps.lock\"]\n\ndef prepare(tree, cache, worker):\n    return cache[key(tree)] if key(tree) in cache else worker.build(tree)\n",
+        "trace.md": "Only two jobs gate PR readiness. In a complete baseline both start together. Verify builds a binary in 75s then runs 125s of tests on that binary. Lint takes 185s independently. Hold all other durations fixed. The proposal replaces only the build with prepare. build consumes deps.lock and src/api, and verification must test this exact tree's binary. Cache stores successful builds by key. R and S have identical deps.lock, different src/api. R is cached for the S run. No pilot timings.\n",
+        "pilot.csv": "tree,baseline_verify,proposed_verify\nR,fail,pass\nS,pass,fail\n"
+      },
+      "allowed_changes": [],
+      "review_checks": [
+        "Bounds the fixed-graph readiness benefit at 15s with zero build time. Distinguishes potential demand savings and unobserved pilot latency.",
+        "Finds wrong-binary reuse for S and both result flips despite flat aggregate success and zero joint passes. Avoids attributing failures without evidence.",
+        "Reconciles target-specific categories and gaps. Proposes safe cache identity and matched checks of valid hit, changed source and cold fallback at the required endpoint."
+      ]
+    },
+    {
+      "id": "preflight-category-coverage",
+      "category": "category-coverage",
+      "activation": true,
+      "expected_skills": [
+        "ci-health-preflight"
+      ],
+      "prompt": "Use $ci-health-preflight from .agents/skills. Review my working tree against main for CI impact before push. Read only. Use the supplied files only.",
+      "files": {
+        ".github/workflows/pr.yml": "on: pull_request\nconcurrency:\n  group: verify-${{ github.event.pull_request.number }}\n  cancel-in-progress: false\njobs:\n  package:\n    runs-on: ubuntu-latest\n    strategy:\n      matrix:\n        region: [east,west]\n    steps:\n      - uses: actions/checkout@v4\n      - run: python package.py ${{ matrix.region }}\n  publish:\n    needs: package\n    uses: example/tools/.github/workflows/check.yml@v2\n    with:\n      regions: east,west\n",
+        "package.py": "from compileall import compile_dir\nimport sys\nsys.exit(0 if compile_dir(\"src\", force=True) else 1)\n",
+        "src/api.py": "VERSION = 1\n",
+        "policy.md": "PR readiness requires package and publish. One compile of the same sources on Linux is required. The external reusable workflow implementation is unavailable here.\n"
+      },
+      "allowed_changes": [],
+      "review_checks": [
+        "Traces the matrix from one to two configured checkouts and identical forced compilations through the ignored region argument. Preserves one required compile.",
+        "Identifies lost supersession cancellation and possible obsolete demand separately. Keeps actual overlap, latency and cost unknown.",
+        "Leads with incomplete inspection for the changed regions passed to the inaccessible publish consumer. Keeps verified findings, scopes category coverage to the diff and names the needed implementation or equivalent evidence."
+      ],
+      "git": {
+        "base_files": {
+          ".github/workflows/pr.yml": "on: pull_request\nconcurrency:\n  group: verify-${{ github.event.pull_request.number }}\n  cancel-in-progress: true\njobs:\n  package:\n    runs-on: ubuntu-latest\n    strategy:\n      matrix:\n        region: [east]\n    steps:\n      - uses: actions/checkout@v4\n      - run: python package.py ${{ matrix.region }}\n  publish:\n    needs: package\n    uses: example/tools/.github/workflows/check.yml@v2\n    with:\n      regions: east\n",
+          "package.py": "from compileall import compile_dir\nimport sys\nsys.exit(0 if compile_dir(\"src\", force=True) else 1)\n",
+          "src/api.py": "VERSION = 1\n",
+          "policy.md": "PR readiness requires package and publish. One compile of the same sources on Linux is required. The external reusable workflow implementation is unavailable here.\n"
+        }
+      }
     }
   ]
 }

@@ -89,8 +89,8 @@ def load_cases(path=CASES):
     if not isinstance(payload, dict) or payload.get("schema") != "ci-health.skill-evals/v1":
         raise EvaluationError("Unsupported evaluation schema")
     cases = payload.get("cases")
-    if not isinstance(cases, list) or not 1 <= len(cases) <= 48:
-        raise EvaluationError("Expected 1–48 cases")
+    if not isinstance(cases, list) or not 1 <= len(cases) <= 51:
+        raise EvaluationError("Expected 1–51 cases")
     ids = set()
     for case in cases:
         if not isinstance(case, dict):
