@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+from functools import cache
 import hashlib
 import json
 import os
@@ -64,11 +65,11 @@ def privacy_check(content: str, label: str) -> None:
         raise ReleaseError(f"potential private path or credential in {label}; review content")
 
 
-def markdown_prose(path: Path) -> str:
+def markdown_prose(content: str) -> str:
     """Omit fenced examples when checking headings and inline links."""
     lines = []
     fence = None
-    for line in path.read_text(encoding="utf-8").splitlines():
+    for line in content.splitlines():
         if fence:
             if re.fullmatch(r" {0,3}" + fence[0] + "{%d,}" % len(fence) + r"[ \t]*", line):
                 fence = None
@@ -79,9 +80,8 @@ def markdown_prose(path: Path) -> str:
     return "\n".join(lines)
 
 
-def markdown_anchors(path: Path) -> set[str]:
+def markdown_anchors(text: str) -> set[str]:
     """ATX headings and explicit anchors used by the project's Markdown guides."""
-    text = markdown_prose(path)
     anchors = set(re.findall(r'<a id="([^"]+)"', text))
     for title in re.findall(r"^#{1,6} +(.+)$", text, re.M):
         slug = re.sub(r"[^\w -]", "", title.strip().lower()).replace(" ", "-")
@@ -90,7 +90,12 @@ def markdown_anchors(path: Path) -> set[str]:
 
 
 def local_links(root: Path, path: Path, members: set[str] | None = None) -> None:
-    text = markdown_prose(path)
+    def prose(source):
+        return markdown_prose(source.read_text(encoding="utf-8"))
+    check_links(root, path, members, prose(path), lambda target: markdown_anchors(prose(target)))
+
+
+def check_links(root, path, members, text, anchors):
     for target in re.findall(r"(?<!!)\[[^\]]+\]\(([^\s)]+)(?:\s+[^)]*)?\)", text):
         target = unquote(target.strip("<>"))
         if target.startswith(SOURCE_URL):
@@ -109,7 +114,7 @@ def local_links(root: Path, path: Path, members: set[str] | None = None) -> None
             included = relative in members or (destination.is_dir() and any(name.startswith(relative + "/") for name in members))
             if not included:
                 raise ReleaseError(f"unpackaged skill link in {path.relative_to(root)}: {target}")
-        if fragment and destination.suffix == ".md" and fragment not in markdown_anchors(destination):
+        if fragment and destination.suffix == ".md" and fragment not in anchors(destination):
             raise ReleaseError(f"missing Markdown anchor in {path.relative_to(root)}: {target}")
 
 
@@ -148,21 +153,47 @@ def validate_invocation(name: str, text: str) -> None:
 
 
 def validate(root: Path = ROOT) -> dict:
+    return validated_sources(root)[0]
+
+
+def validated_sources(root: Path) -> tuple[dict, dict[str, bytes]]:
+    """Keep reads and parsed guides local to this validation. Package the checked bytes."""
+    if root.is_symlink():
+        raise ReleaseError("symlink is not allowed for the release root")
+    root = root.resolve()
+    raw = {}
+
+    @cache
+    def read(relative):
+        data = regular(root, relative).read_bytes()
+        text = data.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
+        privacy_check(text, relative)
+        if relative in RUNTIME:
+            raw[relative] = data
+        return text
+
+    @cache
+    def prose(path):
+        return markdown_prose(read(path.relative_to(root).as_posix()))
+
+    @cache
+    def anchors(path):
+        return markdown_anchors(prose(path))
+
     for guide in SOURCE_GUIDES:
-        if not regular(root, guide).read_text(encoding="utf-8").strip():
+        if not read(guide).strip():
             raise ReleaseError(f"empty source guide: {guide}")
     for directory in ("tests", "scripts"):
         for path in (root / directory).rglob("*"):
             if path.suffix in {".py", ".json", ".jsonl", ".md", ".txt", ".yaml", ".yml"}:
-                label = path.relative_to(root).as_posix()
-                privacy_check(regular(root, label).read_text(encoding="utf-8"), label)
+                read(path.relative_to(root).as_posix())
     for relative in RUNTIME:
-        privacy_check(regular(root, relative).read_text(encoding="utf-8"), relative)
-    manifest = json.loads((root / "plugin.json").read_text(encoding="utf-8"))
+        read(relative)
+    manifest = json.loads(read("plugin.json"))
     if (manifest.get("name") != "ci-health" or not isinstance(manifest.get("version"), str)
             or not re.fullmatch(r"\d+\.\d+\.\d+", manifest["version"])):
         raise ReleaseError("invalid canonical name or version")
-    changelog = markdown_prose(root / "CHANGELOG.md")
+    changelog = prose(root / "CHANGELOG.md")
     latest = re.search(r"^ {0,3}##[ \t]+(\d+\.\d+\.\d+)(?=\s|$)", changelog, re.M)
     if not latest or latest[1] != manifest["version"]:
         raise ReleaseError("latest numbered changelog entry must match plugin.json version")
@@ -177,13 +208,13 @@ def validate(root: Path = ROOT) -> dict:
     if not isinstance(subtitle, str) or not 1 <= len(subtitle) <= 30:
         raise ReleaseError("plugin listing subtitle must be 1–30 characters")
     for name, skill_root in zip(SKILLS, SKILL_ROOTS):
-        skill = (root / skill_root / "SKILL.md").read_text(encoding="utf-8")
+        skill = read(skill_root + "SKILL.md")
         if (not re.match(rf"\A---\nname: {re.escape(name)}\ndescription: [^\n]+\n", skill)
                 or "\n---\n" not in skill or "[TODO" in skill):
             raise ReleaseError(f"invalid or unfinished skill frontmatter: {name}")
-        ui = (root / skill_root / "agents/openai.yaml").read_text(encoding="utf-8")
+        ui = read(skill_root + "agents/openai.yaml")
         validate_invocation(name, ui)
-    catalog = json.loads((root / ".agents/plugins/marketplace.json").read_text(encoding="utf-8"))
+    catalog = json.loads(read(".agents/plugins/marketplace.json"))
     plugin = catalog["plugins"][0]
     if catalog["name"] != "ci-health-dev" or plugin["name"] != manifest["name"] or plugin["source"] != {"source": "local", "path": "./dist/local-plugin"}:
         raise ReleaseError("inconsistent local marketplace")
@@ -192,26 +223,30 @@ def validate(root: Path = ROOT) -> dict:
     sources += list((root / "docs").glob("*.md"))
     sources += [path for skill_root in SKILL_ROOTS for path in (root / skill_root).rglob("*.md")]
     for path in sources:
-        regular(root, path.relative_to(root).as_posix())
-        privacy_check(path.read_text(encoding="utf-8"), path.relative_to(root).as_posix())
         members = set(RUNTIME) if path.relative_to(root).as_posix().startswith(SKILL_ROOTS) else None
-        local_links(root, path, members)
-    return manifest
+        check_links(root, path, members, prose(path), anchors)
+    return manifest, raw
 
 
-def runtime_bytes(root: Path, manifest: dict, compatibility: bool = False) -> dict[str, bytes]:
+def runtime_bytes(root: Path, manifest: dict) -> dict[str, bytes]:
     result = {name: regular(root, name).read_bytes() for name in sorted(RUNTIME)}
+    return tagged_files(result, manifest)
+
+
+def tagged_files(result: dict[str, bytes], manifest: dict) -> dict[str, bytes]:
     # Source-only guides are absent from the ZIP. Send readers to the matching tag.
     tagged = SOURCE_URL.removesuffix("master/") + "v" + manifest["version"] + "/"
     for name in result:
         if name.endswith(".md") and not name.startswith(SKILL_ROOTS):
             result[name] = result[name].replace(SOURCE_URL.encode(), tagged.encode())
-    if compatibility:
-        legacy = {key: manifest[key] for key in (
-            "name", "version", "description", "author", "license", "keywords", "homepage", "repository")}
-        legacy.update(skills="./skills/", interface=manifest["extensions"]["com.openai"]["interface"])
-        result[".codex-plugin/plugin.json"] = (json.dumps(legacy, indent=2) + "\n").encode()
     return result
+
+
+def compatibility_manifest(manifest: dict) -> bytes:
+    legacy = {key: manifest[key] for key in (
+        "name", "version", "description", "author", "license", "keywords", "homepage", "repository")}
+    legacy.update(skills="./skills/", interface=manifest["extensions"]["com.openai"]["interface"])
+    return (json.dumps(legacy, indent=2) + "\n").encode()
 
 
 def write_zip(destination: Path, files: dict[str, bytes]) -> None:
@@ -253,12 +288,12 @@ def git_info(root: Path) -> tuple[str | None, bool | None]:
 
 
 def build(root: Path = ROOT, require_clean: bool = False) -> Path:
-    manifest = validate(root)
+    manifest, checked = validated_sources(root)
     commit, dirty = git_info(root)
     if require_clean and (commit is None or dirty is not False):
         raise ReleaseError("release build requires a clean Git revision")
-    files = runtime_bytes(root, manifest)
-    stage_files = runtime_bytes(root, manifest, compatibility=True)
+    files = tagged_files(checked, manifest)
+    stage_files = {**files, ".codex-plugin/plugin.json": compatibility_manifest(manifest)}
     dist = root / "dist"
     preflight_output(dist, stage_files)
     dist.mkdir(exist_ok=True)

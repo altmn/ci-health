@@ -108,13 +108,19 @@ class ReleaseTests(unittest.TestCase):
     def test_archive_is_deterministic_and_excludes_private_files(self):
         (self.root / "evidence").mkdir()
         (self.root / "evidence/private.json").write_text('{"synthetic": true}')
-        output = release.build(self.root)
+        with mock.patch.object(release, "privacy_check", wraps=release.privacy_check) as scan:
+            output = release.build(self.root)
+        scanned = [call.args[1] for call in scan.call_args_list]
+        self.assertEqual(len(scanned), len(set(scanned)))
+        self.assertTrue(set(release.RUNTIME).issubset(scanned))
         first = output.read_bytes()
         release.build(self.root)
         self.assertEqual(first, output.read_bytes())
         with zipfile.ZipFile(output) as archive:
             self.assertEqual(archive.namelist(), sorted(release.RUNTIME))
             self.assertNotIn(".codex-plugin/plugin.json", archive.namelist())
+            for name in release.RUNTIME:
+                self.assertEqual(archive.read(name), (self.root / "dist/local-plugin" / name).read_bytes())
         stage = self.root / "dist/local-plugin"
         legacy = json.loads((stage / ".codex-plugin/plugin.json").read_text())
         self.assertEqual(legacy["skills"], "./skills/")
