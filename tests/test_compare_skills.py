@@ -15,6 +15,19 @@ with patch.object(sys, "path", [str(ROOT / "scripts"), *sys.path]):
     import compare_skills as comparison
 
 
+class ComparisonImportTests(unittest.TestCase):
+    def test_direct_and_package_imports_use_the_sibling_evaluator(self):
+        scripts = ROOT / "scripts"
+        # CodeQL needs a package marker and treats a Python shebang as a standalone script.
+        self.assertTrue((scripts / "__init__.py").is_file())
+        self.assertFalse((scripts / "compare_skills.py").read_bytes().startswith(b"#!"))
+        with patch.object(sys, "path", [str(ROOT), *sys.path]), patch.dict(sys.modules):
+            from scripts import compare_skills, evaluate_skill
+            self.assertIs(compare_skills.ev, evaluate_skill)
+            self.assertEqual(Path(evaluate_skill.__file__).resolve(), scripts / "evaluate_skill.py")
+        self.assertEqual(Path(comparison.ev.__file__).resolve(), scripts / "evaluate_skill.py")
+
+
 class ComparisonTests(unittest.TestCase):
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
