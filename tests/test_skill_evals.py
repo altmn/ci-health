@@ -1,6 +1,7 @@
 """Offline tests of evaluation evidence handling; these do not run or grade a model."""
 
 import importlib.util
+import io
 import json
 import os
 from pathlib import Path
@@ -208,6 +209,59 @@ class SkillEvaluationTests(unittest.TestCase):
             self.assertEqual(result["instruction_sha256_by_skill"][name]["SKILL.md"],
                              evaluations.sha256((source / "SKILL.md").read_bytes()))
         self.assertEqual(result["instruction_sha256"], result["instruction_sha256_by_skill"]["ci-health"])
+
+    def test_run_requires_answer_evidence_separate_from_turn_completion(self):
+        started = {"type": "turn.started"}
+        completed = {"type": "turn.completed"}
+        message = {"type": "agent_message", "text": "Synthetic final response", "phase": "final_answer"}
+        final = {"type": "item.completed", "item": message}
+        progress = {"type": "item.completed", "item": {**message, "phase": "commentary"}}
+        rows = [
+            ("file", b"Ordinary answer\n", [started, completed], "answer.md", True),
+            ("missing", None, [started, completed], None, True),
+            ("empty", b"", [started, completed], None, True),
+            ("blank", b" \n\t", [started, completed], None, True),
+            ("invalid", b"\xff", [started, completed], None, True),
+            ("trace", None, [started, progress, final, completed], "trace.jsonl", True),
+            ("progress", None, [started, progress, completed], None, True),
+            ("ambiguous", None, [started, final, final, completed], None, True),
+            ("truncated", b"Answer", [started, final], "answer.md", False),
+        ]
+        run, popen = subprocess.run, subprocess.Popen
+
+        def version(command, **kwargs):
+            if command == ["offline-codex", "--version"]:
+                return subprocess.CompletedProcess(command, 0, "offline")
+            return run(command, **kwargs)
+
+        def start(command, **kwargs):
+            if command[0] != "offline-codex":
+                return popen(command, **kwargs)
+            if content is not None:
+                Path(command[command.index("--output-last-message") + 1]).write_bytes(content)
+            for event in events:
+                print(json.dumps(event), file=kwargs["stdout"])
+            return unittest.mock.Mock(returncode=0)
+
+        case = evaluations.load_cases()[0]["id"]
+        with (patch.object(evaluations.shutil, "which", return_value="offline-codex"),
+              patch.object(subprocess, "run", side_effect=version), patch.object(subprocess, "Popen", side_effect=start),
+              patch("sys.stdout", new_callable=io.StringIO)):
+            for name, content, events, source, complete in rows:
+                with self.subTest(case=name):
+                    out = self.directory / name
+                    code = evaluations.main(["run", "--case", case, "--out", str(out)])
+                    self.assertEqual(code, 0 if source and complete else 2)
+                    result = json.loads((out / "results.json").read_text())["results"][0]
+                    self.assertEqual(result, json.loads((out / case / "result.json").read_text()))
+                    self.assertEqual(result["trace"]["complete"], complete)
+                    self.assertEqual(result["answer"]["source"], source)
+                    self.assertEqual(result["behavior_review"], "pending")
+                    if source == "trace.jsonl":
+                        self.assertEqual(result["answer"]["line"], 3)
+                        self.assertEqual(result["answer"]["sha256"], evaluations.sha256(message["text"].encode()))
+                    else:
+                        self.assertEqual(result["answer"]["sha256"], evaluations.sha256(content) if source else None)
 
     def test_fixture_path_traversal_and_reserved_paths_are_rejected(self):
         original = json.loads(evaluations.CASES.read_text())

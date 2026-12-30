@@ -1,5 +1,20 @@
 # Validation
 
+## Maintainer handoff rehearsal — 2026-12-29
+
+A fresh Codex CLI 0.179.0 session reviewed a synthetic documentation release in a disposable checkout with read-only tools and no answer key. It ran the installation verifier, found a modified shared helper, a broken Optimize link and a disabled local Preflight duplicate in only the project catalog. It withheld closure, preserved the local change in its plan and requested a single cloud update with independent browser checks. It left a completed trial with no answer ungraded and distinguished the collector-change smoke test from the documentation-only case.
+
+Review of the commands, output and answer confirmed those decisions. All 116 fixture files and links matched the initial inventory after the rehearsal. The session had access to other user guidance. This was one rehearsal, with no live updates, collector requests or blinded wording comparison. Later offline checks added coverage for repeated inventory roots, partial catalogs and reuse of local build outputs as downloads.
+
+| Tested input | SHA-256 |
+|---|---|
+| `AGENTS.md` | `b1aa3b6875a6f03503388b8532eeb370ae7db6bc3e4ca385e250a4f864b328ee` |
+| `docs/releasing.md` | `2dd892a314730c71c234523f89519fe64780f02b3414e752be458697681bc638` |
+| `docs/installation-verification.md` | `91f890806d9ce48a45947fc776af63127e387c1b924a6ceaf80ae5e826b836b4` |
+| `docs/skill-evaluations.md` | `f85813807ded87d1c709f346216066150c3022a3cd5f920e74a3b44a02141fc1` |
+| `scripts/verify_installations.py` | `56caa3a99d13a4518dd8fc11a9106982e30ff1ea7419ac46f34375473ba51e02` |
+| Initial file and link inventory | `61b6385fd18e40aff8222a3ba4b31b617974fd08ada2b0dc9e53864f7d627413` |
+
 ## Global installation instructions — 2026-12-29
 
 An independent read-only Codex rehearsal used an isolated synthetic release with a disabled local duplicate in both Codex catalogs, a broken Grok Build link, a Cursor link to the duplicate and a modified shared helper. The reviewer withheld acceptance, preserved the helper edits in its plan, and required restoring host access before removing the duplicate. It also required verifying all linked files and checking both catalogs again, including disabled entries. The rehearsal tested the release instructions only. It performed no live updates.

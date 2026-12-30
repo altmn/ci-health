@@ -28,6 +28,68 @@ class ReleaseTests(unittest.TestCase):
             shutil.copyfile(source, self.root / source.name)
         shutil.copytree(ROOT / "docs", self.root / "docs", dirs_exist_ok=True)
 
+    def test_required_guides_must_exist_and_have_content(self):
+        release.validate(self.root)
+        for name in ("AGENTS.md", "CONTRIBUTING.md", "docs/releasing.md", "docs/skill-evaluations.md",
+                     "docs/installation-verification.md"):
+            with self.subTest(guide=name):
+                path = self.root / name
+                original = path.read_bytes()
+                path.unlink()
+                with self.assertRaisesRegex(release.ReleaseError, "missing regular file"):
+                    release.validate(self.root)
+                path.write_text(" \n\t")
+                with self.assertRaisesRegex(release.ReleaseError, "empty source guide"):
+                    release.validate(self.root)
+                path.write_bytes(original)
+
+    def test_first_numbered_changelog_entry_matches_manifest(self):
+        version = json.loads((self.root / "plugin.json").read_text())["version"]
+        path = self.root / "CHANGELOG.md"
+        for date in ("", " - 2026-12-29"):
+            path.write_text(f"# Changelog\n\n## Unreleased\n\n## {version}{date}\n")
+            release.validate(self.root)
+        for headings in ("", f"## {version}0 - 2026-12-29\n## {version}\n",
+                         f"## {version}0 – 2026-12-29\n## {version}\n",
+                         f"```md\n## {version}\n```\n## {version}0\n"):
+            path.write_text("# Changelog\n" + headings)
+            with self.assertRaisesRegex(release.ReleaseError, "changelog"):
+                release.build(self.root)
+
+    def test_source_only_links_resolve_locally_and_ship_with_release_tag(self):
+        manifest = release.validate(self.root)
+        source = self.root / "docs/releasing.md"
+        original = source.read_text()
+        for target in ("missing.md", "AGENTS.md#missing-heading"):
+            source.write_text(original + f"\n[Policy]({release.SOURCE_URL}{target})\n")
+            with self.assertRaisesRegex(release.ReleaseError, "link|anchor"):
+                release.validate(self.root)
+        source.write_text(original + "\n[External](https://example.org/independent#reference)\n")
+        output = release.build(self.root)
+        with zipfile.ZipFile(output) as archive:
+            for omitted in ("AGENTS.md", "docs/skill-evaluations.md", "docs/installation-verification.md"):
+                self.assertNotIn(omitted, archive.namelist())
+            packaged = archive.read("docs/releasing.md")
+            self.assertEqual(packaged, (self.root / "dist/local-plugin/docs/releasing.md").read_bytes())
+            self.assertIn(f"/blob/v{manifest['version']}/AGENTS.md#".encode(), packaged)
+            self.assertNotIn(release.SOURCE_URL.encode(), packaged)
+            self.assertIn(b"https://example.org/independent#reference", packaged)
+        self.assertIn(release.SOURCE_URL, source.read_text())
+
+    def test_private_patterns_in_source_fixtures_and_tests(self):
+        folder = self.root / "tests" / "nested"
+        folder.mkdir(parents=True)
+        for filename, value in (("sample.json", "/" + "home" + "/synthetic/private"),
+                                ("test_example.py", "ghp_" + "x" * 36)):
+            with self.subTest(filename=filename):
+                path = folder / filename
+                path.write_text(json.dumps(value))
+                with self.assertRaisesRegex(release.ReleaseError, filename) as error:
+                    release.validate(self.root)
+                self.assertNotIn(value, str(error.exception))
+                path.write_text(json.dumps("synthetic"))
+        release.validate(self.root)
+
     def test_archive_is_deterministic_and_excludes_private_files(self):
         (self.root / "evidence").mkdir()
         (self.root / "evidence/private.json").write_text('{"synthetic": true}')
@@ -145,8 +207,11 @@ class ReleaseTests(unittest.TestCase):
         entrypoint = self.root / release.SKILL / "SKILL.md"
         for target in ("references/%6deasurement.md#evidence-to-retain", "#local-section"):
             with self.subTest(target=target):
-                entrypoint.write_text(f"[Guidance]({target})\n")
+                entrypoint.write_text(f"## Local section\n[Guidance]({target})\n")
                 release.local_links(self.root, entrypoint, set(release.RUNTIME))
+        entrypoint.write_text("[Guidance](#old-section)\n## New section\n")
+        with self.assertRaisesRegex(release.ReleaseError, "missing Markdown anchor"):
+            release.local_links(self.root, entrypoint, set(release.RUNTIME))
         for target in ("%2e%2e/%2e%2e/%2e%2e/outside.md#details", "references/missing.md#details"):
             with self.subTest(target=target):
                 entrypoint.write_text(f"[Guidance]({target})\n")

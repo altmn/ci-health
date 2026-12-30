@@ -301,6 +301,32 @@ def inspect_trace(text, staged, skill_text, returncode, timed_out=False):
     return {"complete": complete, "observation": observed, "read_item_ids": reads, "other_read_item_ids": other_reads}
 
 
+def answer_evidence(path, trace_text, complete):
+    """Identify the reviewer's answer without copying its contents into receipts."""
+    if not path.is_symlink() and path.is_file():
+        try:
+            content = path.read_bytes()
+            if content.decode("utf-8").strip():
+                return {"source": "answer.md", "sha256": sha256(content)}
+        except (OSError, UnicodeDecodeError):
+            pass  # Preserve the receipt and check for a reviewable trace instead.
+
+    # A progress message can be the last visible message in an incomplete turn.
+    # Only use an explicitly final answer in a single, successful, closed turn.
+    if complete:
+        events = [json.loads(line) for line in trace_text.splitlines()]
+        turns = [event["type"] for event in events if event.get("type") in ("turn.started", "turn.completed")]
+        finals = [i for i, event in enumerate(events) if event.get("type") == "item.completed"
+                  and isinstance(event.get("item"), dict) and event["item"].get("type") == "agent_message"
+                  and event["item"].get("phase") == "final_answer"]
+        if (turns == ["turn.started", "turn.completed"] and events[-1].get("type") == "turn.completed"
+                and finals == [len(events) - 2]):
+            text = events[-2]["item"].get("text")
+            if isinstance(text, str) and text.strip():
+                return {"source": "trace.jsonl", "line": len(events) - 1, "sha256": sha256(text.encode())}
+    return {"source": None, "sha256": None}
+
+
 def activation_assessment(trace, expected):
     activation = "unknown"
     if trace["complete"]:
@@ -370,6 +396,7 @@ def run_case(case, directory, executable, timeout):
                                   if name.startswith(f".agents/skills/{skill}/")} for skill in SKILLS}
     result = {"id": case["id"], "category": case["category"], "returncode": process.returncode, "timed_out": timed_out,
               "trace": trace, "skill_traces": skill_traces,
+              "answer": answer_evidence(directory / "answer.md", trace_text, trace["complete"]),
               **assess(case, trace, before, snapshot(workspace), skill_traces=skill_traces, git_before=git_before, git_after=git_after),
               "git_state_before": git_before, "git_state_after": git_after,
               "initial_branch": initial_branch, "environment_constraints_sha256": before["AGENTS.md"]["sha256"],
@@ -418,7 +445,8 @@ def main(argv=None):
             for case in cases:
                 result = run_case(case, destination / case["id"], executable, args.timeout)
                 results.append(result)
-                print(f"{case['id']}: activation={result['activation_check']}; scope={result['scope_check']}; behavior=pending", flush=True)
+                print(f"{case['id']}: activation={result['activation_check']}; scope={result['scope_check']}; "
+                      f"answer={result['answer']['source'] or 'unavailable'}; behavior=pending", flush=True)
             write_json(destination / "results.json", {"schema": "ci-health.skill-eval-results/v1", "created_at": datetime.now(timezone.utc).isoformat(),
                        "codex_version": version, "case_manifest_sha256": sha256(CASES.read_bytes()), "results": results,
                        "limitations": ["Behavioral rubrics require independent review of answers, traces and resulting files.",
@@ -427,7 +455,7 @@ def main(argv=None):
                                        "One run per case is not a reliability estimate; provider/model defaults and nondeterminism can change results."]})
         finally:
             os.umask(old_umask)
-        return 0 if all(result["trace"]["complete"] for result in results) else 2
+        return 0 if all(result["trace"]["complete"] and result["answer"]["source"] for result in results) else 2
     except (EvaluationError, OSError, ValueError, subprocess.SubprocessError) as exc:
         print(f"skill-evals: {exc}", file=sys.stderr)
         return 2

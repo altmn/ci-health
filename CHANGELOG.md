@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.3 - 2026-12-30
+
+- Reject missing maintainer guides, broken documentation anchors, changelog version mismatches and selected private data patterns in source fixtures. Packaged guides link to the matching release tag.
+- Require a reviewable answer for a completed skill evaluation. Independent behavioral review remains separate.
+- Add read-only checks for downloaded release assets, shared skill files, host links and Codex discovery. Clarify when to run a live collector smoke test.
+- The three skill workflows and measurement helper are unchanged.
+
 ## 0.5.2 - 2026-12-29
 
 - Update both Python setup steps to `actions/setup-python` 7.1.0 and both CodeQL steps to `github/codeql-action` 4.39.5.
