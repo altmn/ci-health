@@ -20,6 +20,9 @@ ROOT = Path(__file__).resolve().parents[1]
 SKILL = "skills/ci-health/"
 SKILLS = ("ci-health", "ci-health-preflight", "ci-health-optimize")
 SKILL_ROOTS = tuple(f"skills/{name}/" for name in SKILLS)
+SOURCE_GUIDES = ("AGENTS.md", "CONTRIBUTING.md", "docs/releasing.md", "docs/skill-evaluations.md",
+                 "docs/installation-verification.md")
+SOURCE_URL = "https://github.com/altmn/ci-health/blob/master/"
 RUNTIME = (
     "plugin.json", "README.md", "LICENSE", "NOTICE.md", "PRIVACY.md", "TERMS.md",
     "CONTRIBUTING.md", "SECURITY.md", "SUPPORT.md", "CHANGELOG.md",
@@ -60,13 +63,44 @@ def privacy_check(content: str, label: str) -> None:
         raise ReleaseError(f"potential private path or credential in {label}; review content")
 
 
+def markdown_prose(path: Path) -> str:
+    """Omit fenced examples when checking headings and inline links."""
+    lines = []
+    fence = None
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if fence:
+            if re.fullmatch(r" {0,3}" + fence[0] + "{%d,}" % len(fence) + r"[ \t]*", line):
+                fence = None
+        elif match := re.match(r" {0,3}(`{3,}|~{3,})", line):
+            fence = match[1]
+        else:
+            lines.append(line)
+    return "\n".join(lines)
+
+
+def markdown_anchors(path: Path) -> set[str]:
+    """ATX headings and explicit anchors used by the project's Markdown guides."""
+    text = markdown_prose(path)
+    anchors = set(re.findall(r'<a id="([^"]+)"', text))
+    for title in re.findall(r"^#{1,6} +(.+)$", text, re.M):
+        slug = re.sub(r"[^\w -]", "", title.strip().lower()).replace(" ", "-")
+        anchors.add(slug)
+    return anchors
+
+
 def local_links(root: Path, path: Path, members: set[str] | None = None) -> None:
-    text = path.read_text(encoding="utf-8")
+    text = markdown_prose(path)
     for target in re.findall(r"(?<!!)\[[^\]]+\]\(([^\s)]+)(?:\s+[^)]*)?\)", text):
         target = unquote(target.strip("<>"))
-        if re.match(r"[a-zA-Z][a-zA-Z0-9+.-]*:", target) or target.startswith("#"):
+        if target.startswith(SOURCE_URL):
+            target = target.removeprefix(SOURCE_URL)
+            base = root
+        elif re.match(r"[a-zA-Z][a-zA-Z0-9+.-]*:", target):
             continue
-        destination = (path.parent / target.split("#", 1)[0]).resolve()
+        else:
+            base = path.parent
+        filename, _, fragment = target.partition("#")
+        destination = (base / filename if filename else path).resolve()
         if not destination.is_relative_to(root.resolve()) or not destination.exists():
             raise ReleaseError(f"broken or escaping local link in {path.relative_to(root)}: {target}")
         if members is not None:
@@ -74,14 +108,29 @@ def local_links(root: Path, path: Path, members: set[str] | None = None) -> None
             included = relative in members or (destination.is_dir() and any(name.startswith(relative + "/") for name in members))
             if not included:
                 raise ReleaseError(f"unpackaged skill link in {path.relative_to(root)}: {target}")
+        if fragment and destination.suffix == ".md" and fragment not in markdown_anchors(destination):
+            raise ReleaseError(f"missing Markdown anchor in {path.relative_to(root)}: {target}")
 
 
 def validate(root: Path = ROOT) -> dict:
+    for guide in SOURCE_GUIDES:
+        if not regular(root, guide).read_text(encoding="utf-8").strip():
+            raise ReleaseError(f"empty source guide: {guide}")
+    for directory in ("tests", "scripts"):
+        for path in (root / directory).rglob("*"):
+            if path.suffix in {".py", ".json", ".jsonl", ".md", ".txt", ".yaml", ".yml"}:
+                label = path.relative_to(root).as_posix()
+                privacy_check(regular(root, label).read_text(encoding="utf-8"), label)
     for relative in RUNTIME:
         privacy_check(regular(root, relative).read_text(encoding="utf-8"), relative)
     manifest = json.loads((root / "plugin.json").read_text(encoding="utf-8"))
-    if manifest.get("name") != "ci-health" or not re.fullmatch(r"\d+\.\d+\.\d+", manifest.get("version", "")):
+    if (manifest.get("name") != "ci-health" or not isinstance(manifest.get("version"), str)
+            or not re.fullmatch(r"\d+\.\d+\.\d+", manifest["version"])):
         raise ReleaseError("invalid canonical name or version")
+    changelog = markdown_prose(root / "CHANGELOG.md")
+    latest = re.search(r"^ {0,3}##[ \t]+(\d+\.\d+\.\d+)(?=\s|$)", changelog, re.M)
+    if not latest or latest[1] != manifest["version"]:
+        raise ReleaseError("latest numbered changelog entry must match plugin.json version")
     if manifest.get("$schema") != "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json":
         raise ReleaseError("unexpected portable manifest schema")
     if manifest.get("license") != "MIT" or "email" in manifest.get("author", {}):
@@ -120,6 +169,11 @@ def validate(root: Path = ROOT) -> dict:
 
 def runtime_bytes(root: Path, manifest: dict, compatibility: bool = False) -> dict[str, bytes]:
     result = {name: regular(root, name).read_bytes() for name in sorted(RUNTIME)}
+    # Source-only guides are absent from the ZIP. Send readers to the matching tag.
+    tagged = SOURCE_URL.removesuffix("master/") + "v" + manifest["version"] + "/"
+    for name in result:
+        if name.endswith(".md") and not name.startswith(SKILL_ROOTS):
+            result[name] = result[name].replace(SOURCE_URL.encode(), tagged.encode())
     if compatibility:
         legacy = {key: manifest[key] for key in (
             "name", "version", "description", "author", "license", "keywords", "homepage", "repository")}
