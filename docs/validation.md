@@ -1,5 +1,20 @@
 # Validation
 
+## Cancellation and rerun accounting — 2026-12-30
+
+A fresh Codex CLI session in a disposable read-only workspace received the staged audit skill, a synthetic two-attempt v1 capture and a rate card. It inspected the raw and normalized jobs and ran the local summary command without a supplied answer. Review of the trace and response confirmed three executions totaling 72 runner-seconds and three rounded minutes at $0.01 each. It distinguished the 12-second cancellation from the unallocated placeholder and the carried success from a genuine rerun. It left the required verdict unverified because policy and complete shard evidence were missing.
+
+The original skill files and capture remained unchanged. This directed trial covers offline accounting, leaving automatic activation and live provider behavior untested. Subsequent regression tests cover preserving diagnostic rows on malformed attempt boundaries and restoring sparse runner evidence in older captures.
+
+| Trial input | SHA-256 |
+|---|---|
+| Helper at trial time | `d6140306e691d38575d9e0e4a10681a5cd188e998976f53f7c713bfd8ce49d16` |
+| Staged skills | `ca971ff708acb811b49a2fa08e35bf953eb4ffabcfbd9ad7cb44b1be023ae158` |
+| Synthetic capture | `148f412fdd0b3dfb1ad14c7181b2e5c77afbb5f1d0a71b83a14c46c2de39c49f` |
+| Synthetic rate card | `246152894c1f3a892d450fa06154972ac7a478f6b481a343bec8d9f39e1236a7` |
+
+Directory hashes use Python’s `json.dumps(relative_path_to_sha256, sort_keys=True)` encoded as UTF-8.
+
 ## Paired measurements and merge recovery — 2026-12-30
 
 Two fresh agents worked in separate disposable Git repositories with the staged skills, explicit workflow requests and raw synthetic fixtures. They received no rubric or implementation history. An external observer recorded file and directory reads, content and return codes. Review against the held-out criteria included checking the answers, observed inputs, file inventories and Git state. Both agents read the requested staged entrypoint and all supplied evidence. Neither changed the workspace or Git state.

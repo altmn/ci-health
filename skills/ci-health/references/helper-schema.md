@@ -47,8 +47,8 @@ Exit status is `0` for a successful command and `2` for invalid inputs, failed/i
 
 1. Read run searches in UTC partitions. At `total_count >= 1000`, recursively split the partition. Reconcile child unique counts against the known parent count/lower bound; underflow (for example, deletion during extraction) is incomplete. A capped one-second partition aborts with an incomplete result.
 2. Read every page and compare record/unique-ID counts with the API count. Changed counts, duplicate IDs, invalid identities, missing pages and HTTP failures are errors, not empty data.
-3. For each run, read attempts `1..run_attempt` and every page of each attempt's jobs. Physical jobs are deduplicated by job ID. `observed_in_attempts` preserves membership when a successful job is carried into a partial rerun.
-4. After reading **all** runs' attempts and jobs, recheck each run's attempt number, status, conclusion and `updated_at`. A changed record, nonterminal work, or a missing interval for a non-skipped job makes the capture incomplete. A missing step timestamp leaves that step's duration unknown. Each recheck has its own observation cutoff, so a rerun after that cutoff requires a new capture.
+3. For each run, read attempts `1..run_attempt` and every page of each attempt's jobs. Preserve every raw job ID. Reconcile repeated IDs and verified copies of earlier successes before calculating demand.
+4. After reading **all** runs' attempts and jobs, recheck each run's attempt number, status, conclusion and `updated_at`. A changed record, nonterminal work, or a missing interval for an executed job makes the capture incomplete. A missing step timestamp leaves that step's duration unknown. Each recheck has its own observation cutoff, so a rerun after that cutoff requires a new capture.
 5. Write exclusive raw files, normalized data, a capture manifest and SHA-256 checksums. No existing capture is amended. Summarization verifies the complete file/checksum set, declared counts, cohort bounds, unique identities, job-to-attempt references and terminal completeness.
 
 The helper uses [`gh api --include`](https://cli.github.com/manual/gh_api) to read status and retry headers in memory. Only successful JSON bodies enter the raw capture. Each GET has at most four attempts with a 90-second subprocess timeout per attempt. The whole collection shares a 300-second sleep budget. If a required delay exceeds the remaining budget, collection stops incomplete without shortening the wait and retrying early. Collect again later into a new directory.
@@ -75,7 +75,7 @@ The helper does not overwrite these files; it does not make them filesystem-immu
 
 | Field | Meaning |
 |---|---|
-| `collector_version` | Helper release version, currently `0.3.0` |
+| `collector_version` | Helper release version, currently `0.3.1` |
 | `definitions` | Metric contract; `run-created-cohort-demand/v1` |
 | `cohort` | `run-created-half-open-all-observed-attempts` |
 | `repository`, `host`, `api_version` | Explicit API target and version |
@@ -90,6 +90,12 @@ The helper does not overwrite these files; it does not make them filesystem-immu
 
 Release versions describe the code release; schema/definition versions describe data compatibility. Compatible helper patch releases can share these schema versions. A change to cohort/metric meaning requires a new definitions version; comparison rejects mismatches.
 
+### Partial reruns
+
+A successful execution can reappear under a different ID. The normalized row keeps its original ID, lists later IDs in `reissued_ids` and records all attempts in `observed_in_attempts`. Check raw responses for the exact ID in each attempt. The match requires the same run, revision, job name, labels, runner ID and name, interval and complete step records with timed work. GitHub can clear the runner group on a copy. The execution must start within the original attempt and finish before every later attempt starts. Ambiguous matches and actual reruns stay separate.
+
+Re-summarize complete older v1 captures before comparing them. The loader reconciles them in memory and consults raw cancellation records when older collectors filled missing runner fields with null. Existing summaries cannot recover this evidence. Repeat an incomplete collection into a new directory.
+
 ## Summary semantics
 
 The report uses `ci-health.summary/v1` and retains capture provenance, counts, issues, window, cost basis and one `run_rows` entry per original run. When a capture is incomplete, observed counts and known seconds remain useful diagnostics, but complete total demand and per-run totals are null. The entire incomplete capture is treated conservatively; no partial per-run total is advertised as complete.
@@ -97,10 +103,11 @@ The report uses `ci-health.summary/v1` and retains capture provenance, counts, i
 - `runner_seconds`: sum of valid physical job `completed_at − started_at` across all observed attempts and outcomes. A carried-forward success is counted once. This is execution demand, not workflow elapsed time or eligible queue delay.
 - Cancelled jobs contribute their observed consumed seconds. Their duration is censored relative to natural completion and appears in its own outcome distribution.
 - Runnerless, step-free skipped jobs are not executed jobs, even when the API supplies reversed placeholder timestamps. They have no duration observation. Their execution cost is zero because they did not execute; this does not invent a zero timing observation. Requested runner labels alone do not establish allocation. A skipped row containing assigned-runner or step evidence is rejected as ambiguous, rather than priced free.
-- A missing start or end on a non-skipped job leaves its duration unknown and makes the capture incomplete. With both timestamps present on a non-skipped job or step, a parsing error or reversed interval raises a validation error. Failed, timed-out, cancelled and successful durations have separate distributions.
+- A completed cancellation with explicit empty runner identity (`runner_id` null or 0 and `runner_name` null or empty) and `steps: []` is an unexecuted placeholder. Keep its outcome and original timestamps. Exclude it from execution, duration and billing even when the timestamps are missing or reversed. Omitted runner fields alone cannot prove nonexecution.
+- A missing start or end on an executed job leaves its duration unknown and makes the capture incomplete. With both timestamps present on an executed job or step, a parsing error or reversed interval raises a validation error. Failed, timed-out, cancelled and successful durations have separate distributions.
 - Step outcome counts include steps without timing samples. A skipped step or a step with a missing start or end contributes no duration to its outcome distribution. Use job intervals for runner demand. Step intervals can omit overhead or overlap.
 - Distributions include `n`, mean, min/max and nearest-rank p50/p95 (`sorted_values[ceil(p*n)-1]`). Empty distributions have null statistics. Small N does not establish stable tail behavior.
-- `executed_jobs` counts physical jobs with an execution start, excluding skipped jobs. Test retries inside a job are not separately observable and must be collected from test evidence.
+- `executed_jobs` counts jobs with an execution start after excluding placeholders. The v1 `physical_jobs` inventory includes placeholders. Test retries inside a job require separate test evidence.
 - Per-run demand includes all attempts, so it answers cost/service per original workflow run, not per PR, tested revision or valid verdict. Obtain candidate mappings manually before reporting those other denominators.
 
 The helper does not infer exact eligible queue, required-verdict, approval wait, retry admission, actual checked-out tree or billing timings from REST. In particular, `created_at`, `run_started_at`, and `updated_at` are not interchangeable clocks. Use separate event/provider/test evidence and the skill's measurement templates for these questions.
@@ -145,7 +152,7 @@ Thus the minimum is applied before rounding to the quantum. Pricing uses decimal
 
 Use `summarize --rates CARD --out FILE` to include `cost.billing_overhead.overall` and `cost.billing_overhead.by_job_family` in an owner-only file. Without rates the file records null for `billing_overhead`. Standard output retains the earlier v1 format and omits this breakdown to keep job names out of logs. Treat both formats as private. Comparison uses the same per-run metrics as before.
 
-Families group non-skipped physical jobs by exact workflow path, event and displayed job name, in descending order of observed overhead cost. Missing labels remain null. Check matrix identity, renames and actual work before interpreting a group as one logical check. Treat names as private. Each breakdown reports `priced_jobs`, `unknown_cost_jobs` and `complete`. An incomplete capture or any unpriced job in the group makes its breakdown partial.
+Families group executed jobs by exact workflow path, event and displayed job name, in descending order of observed overhead cost. Missing labels remain null. Check matrix identity, renames and actual work before interpreting a group as one logical check. Treat names as private. Each breakdown reports `priced_jobs`, `unknown_cost_jobs` and `complete`. An incomplete capture or any unpriced job in the group makes its breakdown partial.
 
 `priced_subset` is null if no job could be priced. Otherwise it reports `runner_seconds`, `estimated_billable_seconds`, `estimated_cost` and the following estimates summed over priced jobs only.
 
