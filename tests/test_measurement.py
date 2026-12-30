@@ -32,6 +32,15 @@ def job(identity=10, run_id=1, seconds=30, outcome="success", labels=None):
             "labels": labels if labels is not None else ["ubuntu-latest"], "steps": []}
 
 
+def successful_shard(identity, attempt, offset=0):
+    start = START + timedelta(seconds=offset)
+    step = {"number": 1, "name": "Test", "status": "completed", "conclusion": "success",
+            "started_at": ci.iso(start), "completed_at": ci.iso(start + timedelta(seconds=30))}
+    return {**job(identity), "name": "browser (2/4)", "head_sha": "a" * 40, "run_attempt": attempt,
+            "runner_id": 45, "runner_name": "runner-45", "runner_group_id": 1 if attempt == 1 else None,
+            "started_at": step["started_at"], "completed_at": step["completed_at"], "steps": [step]}
+
+
 class FakeAPI:
     def __init__(self, runs=None, jobs=None, capped=False, changed=False):
         self.runs = runs if runs is not None else [run()]
@@ -61,6 +70,17 @@ class FakeAPI:
         result = copy.deepcopy(original)
         if self.changed:
             result["run_attempt"] += 1
+        return result
+
+
+class RerunAPI(FakeAPI):
+    def __init__(self, *attempts):
+        super().__init__([run(attempts=len(attempts))], {(1, i): rows for i, rows in enumerate(attempts, 1)})
+
+    def get(self, endpoint, params):
+        result = super().get(endpoint, params)
+        if "run_attempt" in result:
+            result["run_started_at"] = ci.iso(START + timedelta(minutes=result["run_attempt"] - 1))
         return result
 
 
@@ -101,6 +121,97 @@ class CollectionTests(unittest.TestCase):
         summary = ci.summarize(loaded, data)
         self.assertEqual(summary["demand"]["total_runner_seconds"], 65)
         self.assertEqual(summary["counts"]["jobs_by_outcome"], {"success": 2, "failure": 1})
+
+    def test_reissued_success_counts_once_but_real_rerun_still_counts(self):
+        api = RerunAPI([successful_shard(10, 1)], [successful_shard(20, 2)],
+                       [successful_shard(30, 3)], [successful_shard(40, 4, offset=180)])
+        output, result = self.capture(api)
+        self.assertTrue(result["complete"], result["issues"])
+        loaded, data = ci.load_capture(output)
+        self.assertEqual({j["id"]: j["observed_in_attempts"] for j in data["jobs"]},
+                         {10: [1, 2, 3], 40: [4]})
+        self.assertEqual(next(j for j in data["jobs"] if j["id"] == 10)["reissued_ids"], [20, 30])
+        received = [j["id"] for path in sorted((output / "raw").glob("*.json"))
+                    for j in json.loads(path.read_text())["body"].get("jobs", [])]
+        self.assertEqual(received, [10, 20, 30, 40])
+        summary = ci.summarize(loaded, data, rates())
+        self.assertEqual(summary["counts"]["physical_jobs"], 2)
+        self.assertEqual(summary["counts"]["steps_by_outcome"], {"success": 2})
+        self.assertEqual(summary["run_rows"][0]["executed_jobs"], 2)
+        self.assertEqual(summary["demand"]["total_runner_seconds"], 60)
+        self.assertAlmostEqual(summary["cost"]["total_estimated_cost"], .02)
+        overall = summary["cost"]["billing_overhead"]["overall"]
+        self.assertEqual(overall["priced_subset"]["estimated_billable_seconds"], 120)
+        ci.validate_summary(summary)
+
+    def test_legacy_capture_reconciles_in_memory_and_rejects_alias_collision(self):
+        api = RerunAPI([successful_shard(10, 1)], [successful_shard(20, 2)])
+        with patch.object(ci, "VERSION", "0.2.0"), patch.object(ci, "reconcile_jobs", side_effect=lambda jobs, attempts: jobs):
+            output, original = self.capture(api)
+        self.assertEqual(original["counts"]["physical_jobs"], 2)
+        for _ in range(2):
+            loaded, data = ci.load_capture(output)
+            self.assertEqual(loaded["counts"]["physical_jobs"], 1)
+            self.assertEqual(ci.summarize(loaded, data)["demand"]["total_runner_seconds"], 30)
+        self.assertEqual(len(json.loads((output / "normalized.json").read_text())["jobs"]), 2)
+        data["jobs"][0]["reissued_ids"] = [10]
+        with self.assertRaises(ci.MeasurementError):
+            ci.validate_normalized(loaded, data)
+
+    def test_legacy_null_defaults_do_not_erase_real_cancellation_time(self):
+        api = FakeAPI(jobs={(1, 1): [job(seconds=12, outcome="cancelled"),
+                                    dict(job(11, seconds=0, outcome="cancelled"), runner_id=None, runner_name=None)]})
+        original = ci.Collector.add_job
+
+        def legacy_add(collector, record, run_id, attempt):
+            original(collector, record, run_id, attempt)
+            collector.jobs[record["id"]].update(runner_id=None, runner_name=None)
+
+        with patch.object(ci, "VERSION", "0.2.0"), patch.object(ci.Collector, "add_job", legacy_add):
+            output, _ = self.capture(api)
+        summary = ci.summarize(*ci.load_capture(output), rates())
+        self.assertEqual(summary["demand"]["total_runner_seconds"], 12)
+        self.assertEqual(summary["run_rows"][0]["executed_jobs"], 1)
+
+    def test_bad_late_attempt_keeps_original_diagnostic_inventory(self):
+        class BrokenClock(RerunAPI):
+            def get(self, endpoint, params):
+                result = super().get(endpoint, params)
+                if endpoint.endswith("/attempts/3"):
+                    result["run_started_at"] = "invalid"
+                return result
+
+        api = BrokenClock([successful_shard(10, 1), successful_shard(11, 1, 10)],
+                          [successful_shard(20, 2)], [successful_shard(31, 3, 10)])
+        output, result = self.capture(api)
+        self.assertFalse(result["complete"])
+        loaded, data = ci.load_capture(output)
+        self.assertEqual(len(data["jobs"]), 4)
+        self.assertFalse(any("reissued_ids" in j for j in data["jobs"]))
+        self.assertIsNone(ci.summarize(loaded, data)["demand"]["total_runner_seconds"])
+
+    def test_reissued_id_needs_matching_execution_evidence(self):
+        first, second = successful_shard(10, 1), successful_shard(20, 2)
+        changed_step = {**second["steps"][0], "started_at": ci.iso(START + timedelta(seconds=1))}
+        for changed in ({"runner_id": 46}, {"runner_name": "another"}, {"head_sha": "b" * 40},
+                        {"name": "browser (3/4)"}, {"labels": ["other"]}, {"steps": [changed_step]},
+                        {"conclusion": "failure"}):
+            with self.subTest(changed=changed):
+                output, _ = self.capture(RerunAPI([first], [{**second, **changed}]))
+                _, data = ci.load_capture(output)
+                self.assertEqual({j["id"] for j in data["jobs"]}, {10, 20})
+
+    def test_coincident_jobs_are_not_deduplicated_without_a_prior_success(self):
+        first, second = successful_shard(10, 1), successful_shard(20, 2)
+        for api in (RerunAPI([first, successful_shard(20, 1)]),
+                    FakeAPI([run(attempts=2)], {(1, 1): [first], (1, 2): [second]}),
+                    RerunAPI([successful_shard(10, 1, offset=45)], [successful_shard(20, 2, offset=45)]),
+                    RerunAPI([{**first, "steps": []}], [{**second, "steps": []}]),
+                    RerunAPI([{**first, "conclusion": "failure"}], [{**second, "conclusion": "failure"}])):
+            with self.subTest(jobs=api.jobs):
+                output, _ = self.capture(api)
+                _, data = ci.load_capture(output)
+                self.assertEqual(len(data["jobs"]), 2)
 
     def test_fetches_every_job_page(self):
         api = FakeAPI(jobs={(1, 1): [job(identity=i) for i in range(201)]})
@@ -185,6 +296,46 @@ class CollectionTests(unittest.TestCase):
                 self.assertEqual(summary["run_rows"][0]["executed_jobs"], 0)
                 self.assertEqual(summary["job_duration_seconds_by_outcome"]["skipped"]["n"], 0)
                 self.assertEqual(summary["cost"]["total_estimated_cost"], 0)
+
+    def test_cancelled_placeholders_do_not_hide_executed_cancellation(self):
+        placeholders = [{**job(i, seconds=seconds, outcome="cancelled"), "runner_id": runner_id,
+                         "runner_name": runner_name} for i, seconds, runner_id, runner_name in
+                        [(10, -1, None, None), (11, 0, 0, ""), (12, None, None, None)]]
+        executed = {**job(13, seconds=12, outcome="cancelled"), "runner_id": 7, "runner_name": "runner-7"}
+        api = FakeAPI([run(outcome="cancelled")], {(1, 1): [*placeholders, executed]})
+        output, result = self.capture(api)
+        self.assertTrue(result["complete"], result["issues"])
+        loaded, data = ci.load_capture(output)
+        summary = ci.summarize(loaded, data, rates())
+        self.assertEqual(summary["demand"]["total_runner_seconds"], 12)
+        self.assertEqual(summary["demand"]["jobs_missing_duration"], 0)
+        self.assertEqual(summary["run_rows"][0]["executed_jobs"], 1)
+        self.assertEqual(summary["run_rows"][0]["runner_seconds"], 12)
+        self.assertEqual(summary["job_duration_seconds_by_outcome"]["cancelled"]["n"], 1)
+        self.assertEqual(summary["cost"]["status_counts"], {"not_executed": 3, "estimated": 1})
+        self.assertAlmostEqual(summary["cost"]["total_estimated_cost"], .01)
+        self.assertTrue(summary["cost"]["billing_overhead"]["overall"]["complete"])
+        ci.validate_summary(summary)
+
+    def test_negative_cancellation_needs_explicit_no_execution_evidence(self):
+        cancelled = job(outcome="cancelled", seconds=-1)
+        for fields in ({}, {"runner_id": None}, {"runner_name": None},
+                       {"runner_id": 7, "runner_name": None}, {"runner_id": None, "runner_name": "runner"},
+                       {"runner_id": None, "runner_name": None, "steps": [{"conclusion": "cancelled"}]}):
+            with self.subTest(fields=fields):
+                _, result = self.capture(FakeAPI(jobs={(1, 1): [{**cancelled, **fields}]}))
+                self.assertFalse(result["complete"])
+
+    def test_missing_runner_fields_do_not_prove_nonexecution(self):
+        for fields in ({}, {"runner_id": None}, {"runner_name": None}):
+            with self.subTest(fields=fields):
+                cancelled = {**job(outcome="cancelled", seconds=12), **fields}
+                output, result = self.capture(FakeAPI(jobs={(1, 1): [cancelled]}))
+                self.assertTrue(result["complete"], result["issues"])
+                summary = ci.summarize(*ci.load_capture(output), rates())
+                self.assertEqual(summary["demand"]["total_runner_seconds"], 12)
+                self.assertEqual(summary["run_rows"][0]["executed_jobs"], 1)
+                self.assertAlmostEqual(summary["cost"]["total_estimated_cost"], .01)
 
     def test_skipped_step_placeholder_has_no_execution_interval(self):
         executed = job()

@@ -19,7 +19,7 @@ import subprocess
 import sys
 import time
 
-VERSION = "0.3.0"
+VERSION = "0.3.1"
 CAPTURE_SCHEMA = "ci-health.capture/v1"
 SUMMARY_SCHEMA = "ci-health.summary/v1"
 COMPARE_SCHEMA = "ci-health.comparison/v1"
@@ -65,21 +65,80 @@ def duration(record):
     return result
 
 
-def job_duration(record):
-    if record.get("conclusion") == "skipped":
-        # Runnerless, stepless skipped jobs can carry synthetic timestamps,
-        # including reversed intervals. Requested labels do not allocate a runner.
-        if (record.get("runner_id") not in (None, 0)
-                or record.get("runner_name") not in (None, "") or record.get("steps") != []):
+def unexecuted(job):
+    # Requested labels are not evidence of allocation. A cancellation may
+    # have consumed time, so require explicit evidence of no runner or steps.
+    runner = job.get("runner_id")
+    empty = ((runner is None or (type(runner) is int and runner == 0))
+             and job.get("runner_name") in (None, "") and job.get("steps") == [])
+    if job.get("conclusion") == "skipped":
+        if not empty:
             raise MeasurementError("Skipped job has runner or step evidence; execution is ambiguous")
-        return None
-    return duration(record)
+        return True
+    return (job.get("status") == "completed" and job.get("conclusion") == "cancelled"
+            and "runner_id" in job and "runner_name" in job and empty)
+
+
+def job_duration(record):
+    return None if unexecuted(record) else duration(record)
 
 
 def step_duration(record):
     if not isinstance(record, dict):
         raise MeasurementError("Invalid step record")
     return None if record.get("conclusion") == "skipped" else duration(record)
+
+
+def reconcile_jobs(jobs, attempts):
+    """Coalesce only unambiguous copies of an earlier successful execution."""
+    boundaries = {(a["id"], a["run_attempt"]): a for a in attempts}
+    reruns = {run for run, number in boundaries if number > 1}
+    groups = defaultdict(list)
+    for job in jobs:
+        if (job["run_id"] not in reruns or job.get("status") != "completed"
+                or job.get("conclusion") != "success" or not job.get("observed_in_attempts")
+                or not all(isinstance(job.get(k), str) and job[k] for k in ("name", "runner_name", "head_sha"))
+                or type(job.get("runner_id")) is not int or job["runner_id"] <= 0
+                or not isinstance(job.get("labels"), list) or not job.get("steps")
+                or job_duration(job) is None):
+            continue
+        active = [s for s in job["steps"] if s.get("conclusion") != "skipped"]
+        if not active or any(not s.get("name") or step_duration(s) is None
+                             or timestamp(s["started_at"]) < timestamp(job["started_at"])
+                             or timestamp(s["completed_at"]) > timestamp(job["completed_at"])
+                             for s in active):
+            continue
+        # GitHub may clear the runner group on reissue. Compare the actual
+        # runner and the complete step records, including skipped steps.
+        key = json.dumps([job[k] for k in ("run_id", "head_sha", "name", "labels",
+                         "runner_id", "runner_name", "started_at", "completed_at", "steps")],
+                         sort_keys=True)
+        groups[key].append(job)
+
+    # Keep the original inventory intact if a later boundary fails validation.
+    reconciled = {j["id"]: j for j in jobs}
+    for group in groups.values():
+        if len(group) < 2:
+            continue
+        group.sort(key=lambda j: min(j["observed_in_attempts"]))
+        original = group[0]
+        numbers = [n for j in group for n in j["observed_in_attempts"]]
+        if len(set(numbers)) != len(numbers):
+            continue  # A same-attempt collision cannot identify a unique producer.
+        history = [boundaries[(original["run_id"], n)] for n in sorted(numbers)]
+        if any(a.get("head_sha") != original["head_sha"] or not a.get("run_started_at")
+               for a in history):
+            continue
+        if (timestamp(original["started_at"]) < timestamp(history[0]["run_started_at"])
+                or any(timestamp(original["completed_at"]) >= timestamp(a["run_started_at"])
+                       for a in history[1:])):
+            continue
+        aliases = [j["id"] for j in group[1:]]
+        reconciled[original["id"]] = {**original, "observed_in_attempts": sorted(numbers),
+                                      "reissued_ids": aliases}
+        for alias in aliases:
+            del reconciled[alias]
+    return list(reconciled.values())
 
 
 def digest(path):
@@ -312,14 +371,14 @@ class Collector:
         if job.get("run_id") != run_id:
             raise MeasurementError("Job has a mismatched run_id")
         identity = job["id"]
-        record = {key: job.get(key) for key in (
+        record = {key: job[key] for key in (
             "id", "run_id", "name", "status", "conclusion", "started_at", "completed_at",
             "labels", "runner_id", "runner_name", "runner_group_id", "head_sha", "steps",
-        )}
+        ) if key in job}
         record["observed_in_attempts"] = [attempt]
         previous = self.jobs.get(identity)
         if previous:
-            if any(previous[key] != record[key] for key in record if key != "observed_in_attempts"):
+            if (previous | {"observed_in_attempts": [attempt]}) != record:
                 self.issue("job_changed", f"Physical job {identity} changed during capture")
             memberships = sorted(set(previous["observed_in_attempts"] + [attempt]))
             record["observed_in_attempts"] = memberships
@@ -327,7 +386,7 @@ class Collector:
         if job.get("status") != "completed":
             self.issue("nonterminal_job", f"Physical job {identity} was not complete")
         seconds = job_duration(job)
-        if job.get("conclusion") != "skipped" and seconds is None:
+        if not unexecuted(job) and seconds is None:
             self.issue("missing_job_duration", f"Physical job {identity} lacks a complete execution interval")
         for step in job.get("steps") or []:
             step_duration(step)
@@ -335,6 +394,7 @@ class Collector:
     def execute(self):
         self.output.mkdir(parents=True, mode=0o700, exist_ok=False)
         (self.output / "raw").mkdir(mode=0o700)
+        reconciled = None
         try:
             self.run_window(self.start, self.end)
             for run_id, run in sorted(self.runs.items()):
@@ -351,6 +411,7 @@ class Collector:
                         self.issue("nonterminal_attempt", f"Run {run_id} attempt {attempt} was not complete")
                     for job in self.pages(endpoint + "/jobs", "jobs"):
                         self.add_job(job, run_id, attempt)
+            reconciled = reconcile_jobs(list(self.jobs.values()), self.attempts)
             # Final pass catches earlier runs changing while later runs were read.
             # Each recheck is its own observation cutoff, not an atomic global snapshot.
             self.manifest["run_rechecks"] = []
@@ -365,11 +426,13 @@ class Collector:
                     self.issue("nonterminal_run", f"Run {run_id} was not complete at recheck")
         except (MeasurementError, OSError, ValueError, TypeError, KeyError) as exc:
             self.issue("collection_error", str(exc))
-        normalized = {"runs": list(self.runs.values()), "attempts": self.attempts, "jobs": list(self.jobs.values())}
+        if reconciled is None:
+            reconciled = list(self.jobs.values())
+        normalized = {"runs": list(self.runs.values()), "attempts": self.attempts, "jobs": reconciled}
         write_json(self.output / "normalized.json", normalized)
         self.manifest.update({
             "capture_finished_at": utc_now(), "complete": not self.issues, "issues": self.issues,
-            "counts": {"runs": len(self.runs), "attempts": len(self.attempts), "physical_jobs": len(self.jobs), "raw_responses": self.raw_counter},
+            "counts": {"runs": len(self.runs), "attempts": len(self.attempts), "physical_jobs": len(reconciled), "raw_responses": self.raw_counter},
         })
         write_json(self.output / "capture.json", self.manifest)
         files = sorted(path for path in self.output.rglob("*") if path.is_file())
@@ -410,7 +473,38 @@ def load_capture(path):
     if checked != raw_files | {"capture.json", "normalized.json"} or len(raw_files) != manifest.get("counts", {}).get("raw_responses"):
         raise MeasurementError("Raw response inventory/count does not match capture")
     validate_normalized(manifest, normalized)
+    # Upgrade legacy v1 job inventories in memory only, after verifying the
+    # original file set and counts. Incomplete captures stay incomplete.
+    if manifest.get("collector_version") != VERSION:
+        restore_runner_fields(normalized["jobs"], root, raw_files)
+        if manifest["complete"]:
+            normalized["jobs"] = reconcile_jobs(normalized["jobs"], normalized["attempts"])
+            manifest["counts"]["physical_jobs"] = len(normalized["jobs"])
+            validate_normalized(manifest, normalized)
     return manifest, normalized
+
+
+def restore_runner_fields(jobs, root, raw_files):
+    """Earlier collectors filled omitted runner fields with null."""
+    candidates = {j["id"]: j for j in jobs if j.get("conclusion") == "cancelled" and unexecuted(j)}
+    if not candidates:
+        return
+    confirmed = Counter()
+    for name in raw_files:
+        response = read_json(root / name)
+        if not response["request"]["endpoint"].endswith("/jobs"):
+            continue
+        body = response["body"]
+        rows = body.get("jobs") if isinstance(body, dict) else None
+        if not isinstance(rows, list):
+            continue
+        for raw in rows:
+            if (isinstance(raw, dict) and type(raw.get("id")) is int
+                    and raw["id"] in candidates and raw.get("conclusion") == "cancelled" and unexecuted(raw)):
+                confirmed[raw["id"]] += 1
+    for identity, job in candidates.items():
+        if confirmed[identity] != len(job["observed_in_attempts"]):
+            job.pop("runner_id", None)
 
 
 def validate_normalized(manifest, data):
@@ -478,11 +572,17 @@ def validate_normalized(manifest, data):
         if not isinstance(record.get("steps"), list):
             raise MeasurementError("Job steps must be an array")
         seconds = job_duration(record)
-        if manifest["complete"] and (record.get("status") != "completed" or (record.get("conclusion") != "skipped" and seconds is None)):
+        if manifest["complete"] and (record.get("status") != "completed" or (not unexecuted(record) and seconds is None)):
             raise MeasurementError("Complete capture contains incomplete job execution")
         for step in record["steps"]:
             step_duration(step)
         jobs.add(identity)
+        aliases = record.get("reissued_ids", [])
+        if (not isinstance(aliases, list) or len(aliases) >= len(memberships)
+                or any(type(alias) is not int or alias in jobs for alias in aliases)
+                or len(set(aliases)) != len(aliases)):
+            raise MeasurementError("Invalid or duplicate reissued job ID")
+        jobs.update(aliases)
 
 
 def distribution(values):
@@ -538,7 +638,7 @@ def validate_rates(rates):
 
 def price_job(job, rates):
     seconds = job_duration(job)
-    if job.get("conclusion") == "skipped":
+    if unexecuted(job):
         return {"amount": 0.0, "status": "not_executed", "rate_id": None}
     if seconds is None:
         return {"amount": None, "status": "unknown_duration", "rate_id": None}
@@ -569,7 +669,7 @@ def billing_overhead(data, prices, complete):
     runs = {run["id"]: run for run in data["runs"]}
     families = defaultdict(list)
     for job in data["jobs"]:
-        if job.get("conclusion") == "skipped":
+        if unexecuted(job):
             continue
         run = runs[job["run_id"]]
         key = (run.get("path"), run.get("event"), job.get("name"))
@@ -634,12 +734,11 @@ def _summary_parts(manifest, data, rates=None, evidence=None):
         jobs_by_run[job["run_id"]].append(job)
         outcome = job.get("conclusion") or job.get("status") or "unknown"
         outcome_counts[outcome] += 1
-        skipped = outcome == "skipped"
         seconds = job_duration(job)
         if seconds is not None:
             known_seconds += seconds
             job_outcomes[outcome].append(seconds)
-        elif not skipped:
+        elif not unexecuted(job):
             missing_seconds += 1
         price = price_job(job, rates)
         prices[job["id"]] = price
@@ -657,7 +756,7 @@ def _summary_parts(manifest, data, rates=None, evidence=None):
     rows = []
     for run in data["runs"]:
         jobs = jobs_by_run[run["id"]]
-        values = [job_duration(job) for job in jobs if job.get("conclusion") != "skipped"]
+        values = [job_duration(job) for job in jobs if not unexecuted(job)]
         costs = [prices[job["id"]]["amount"] for job in jobs]
         declared = evidence.get(str(run["id"]), {})
         row = {"run_id": run["id"], "workflow_path": run.get("path"), "event": run.get("event"),
@@ -666,7 +765,7 @@ def _summary_parts(manifest, data, rates=None, evidence=None):
                "workload_label": declared.get("workload_label"), "pair_key": declared.get("pair_key"),
                "tested_sha": declared.get("tested_sha"), "test_manifest_sha256": declared.get("test_manifest_sha256"),
                "runner_seconds": sum(values) if all(value is not None for value in values) else None,
-               "executed_jobs": sum(bool(job.get("started_at")) and job.get("conclusion") != "skipped" for job in jobs),
+               "executed_jobs": sum(bool(job.get("started_at")) and not unexecuted(job) for job in jobs),
                "estimated_cost": sum(costs) if rates and all(value is not None for value in costs) else None,
                "physical_jobs": len(jobs)}
         if not manifest["complete"]:

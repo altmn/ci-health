@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.1 - 2026-12-30
+
+- Measurement helper 0.3.1 recognizes cancelled jobs that never acquired a runner, even when GitHub supplies reversed timestamps. Executed cancellations still contribute runner time.
+- Count a successful job once when GitHub reissues its ID during a partial rerun. Retain every raw ID and attempt membership. Real reruns remain separate.
+- Reconcile complete older v1 captures in memory when summarizing. Regenerate summaries for comparisons and collect incomplete windows again.
+
 ## 0.6.0 - 2026-12-30
 
 - Show outcome transitions for matched runs and separate successful pairs from all-attempt runner demand. Measurement helper 0.3.0 retains the existing capture and summary contracts.
