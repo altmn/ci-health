@@ -227,9 +227,12 @@ def prepare_case(case, directory, *, skills=SKILLS):
             replace_fixture(workspace, base, head)
             git(workspace, "add", "--all", "--force")
             git(workspace, "commit", "--quiet", "-m", "Update")
-        replace_fixture(workspace, head, index)
-        git(workspace, "add", "--all", "--force")
-        replace_fixture(workspace, index, case["files"])
+        # A commit already leaves its contents in both the index and working tree.
+        if index != head:
+            replace_fixture(workspace, head, index)
+            git(workspace, "add", "--all", "--force")
+        if case["files"] != index:
+            replace_fixture(workspace, index, case["files"])
     else:
         replace_fixture(workspace, {}, case["files"])
     return workspace, staged, snapshot(workspace)
@@ -376,8 +379,9 @@ def run_case(case, directory, executable, timeout, *, skills=SKILLS):
 
 def _run_case(case, directory, executable, timeout, skills):
     workspace, _, before = prepare_case(case, directory, skills=skills)
-    initial_branch = git(workspace, "symbolic-ref", "--short", "HEAD").stdout.strip()
     git_before = git_state(workspace)
+    if git_before["symbolic_head"] != f"refs/heads/{BRANCH}":
+        raise EvaluationError("Unexpected initial evaluation branch")
     skill_texts = {name: (workspace / ".agents/skills" / name / "SKILL.md").read_text() for name in SKILLS}
     prompt = case["prompt"]
     write_private(directory / "prompt.txt", prompt)
@@ -415,7 +419,7 @@ def _run_case(case, directory, executable, timeout, skills):
               **assess(case, trace, before, after, skill_traces=skill_traces, git_before=git_before, git_after=git_after),
               "workspace_sha256": sha256(json.dumps(after, sort_keys=True).encode()),
               "git_state_before": git_before, "git_state_after": git_after,
-              "initial_branch": initial_branch, "environment_constraints_sha256": before["AGENTS.md"]["sha256"],
+              "initial_branch": BRANCH, "environment_constraints_sha256": before["AGENTS.md"]["sha256"],
               "prompt_sha256": sha256(prompt.encode()), "input_sha256": {name: sha256(value.encode()) for name, value in case["files"].items()},
               "instruction_sha256": instruction_hashes["ci-health"], "instruction_sha256_by_skill": instruction_hashes}
     if "git" in case:

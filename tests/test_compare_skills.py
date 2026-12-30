@@ -26,7 +26,7 @@ class ComparisonTests(unittest.TestCase):
                      "--hypothesis", "Synthetic hypothesis"]
         for arm in ("baseline", "candidate", "ablation"):
             path = self.parent / arm
-            shutil.copytree(ROOT / "skills", path)
+            shutil.copytree(ROOT / "skills", path, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
             with (path / "ci-health/SKILL.md").open("a") as file:
                 file.write(f"\n{arm}\n")
             self.args.extend([f"--{arm}", str(path)])
@@ -97,7 +97,10 @@ class ComparisonTests(unittest.TestCase):
             self.assertEqual(set(packets[0]), {"answers", "files", "prompt", "review_checks"})
             for answer in packets[0]["answers"]:
                 self.assertRegex(answer, r"^Result [012] in <workspace>$")
-        for row in comparison.score(self.out)["pairs"]:
+        with patch.object(comparison.ev, "git_state", wraps=comparison.ev.git_state) as inspect:
+            pairs = comparison.score(self.out)["pairs"]
+        self.assertCountEqual([call.args[0].parent.name for call in inspect.call_args_list], self.launched)
+        for row in pairs:
             self.assertEqual(row["preference"], "unknown")
             self.assertEqual(row["outcome"], "unresolved")
         self.review()
@@ -107,6 +110,13 @@ class ComparisonTests(unittest.TestCase):
         for token in study["pairs"][0]["orders"]:
             (self.out / "votes" / f"{token}.json").write_text('{"choice":"first","evidence":"Inspect"}')
         self.assertEqual(comparison.score(self.out)["pairs"][0]["outcome"], "tie")
+        # Even a previously scored candidate must be verified again on the next call.
+        answer = self.out / self.key / "candidate/answer.md"
+        original = answer.read_bytes()
+        answer.write_text("changed")
+        with self.assertRaisesRegex(ValueError, "Answer changed"):
+            comparison.score(self.out)
+        answer.write_bytes(original)
         (self.out / "packets" / f"{token}.json").write_text("{}")
         with self.assertRaisesRegex(ValueError, "packet changed"):
             comparison.score(self.out)

@@ -19,14 +19,14 @@ class ReleaseTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
-        for name in (*release.RUNTIME, ".agents/plugins/marketplace.json"):
+        # Runtime README links to source guides. Copy the union once per isolated tree.
+        files = {*release.RUNTIME, ".agents/plugins/marketplace.json"}
+        files.update(path.name for path in ROOT.glob("*.md"))
+        files.update(path.relative_to(ROOT).as_posix() for path in (ROOT / "docs").rglob("*") if path.is_file())
+        for name in sorted(files):
             destination = self.root / name
             destination.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / name, destination)
-        # Runtime README links to contributor source docs; mirror source docs for validation.
-        for source in ROOT.glob("*.md"):
-            shutil.copyfile(source, self.root / source.name)
-        shutil.copytree(ROOT / "docs", self.root / "docs", dirs_exist_ok=True)
 
     def test_packaged_workflows_and_handoffs_reach_one_category_inventory(self):
         output = release.build(self.root)
