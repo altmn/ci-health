@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.2 - 2026-12-30
+
+- Prepare a clean release in isolation while GitHub finishes scanning. Make the package available for publication only after verifying the reviewed archive, merge and hosted checks.
+- Verify both managed CodeQL analysis uploads, extended query inventories and alerts on the pull request and merged revision. Preserve Python and GitHub Actions analysis, weekly scans and the existing CI gates.
+- The three skill workflows and collector 0.3.1 are unchanged.
+
 ## 0.7.1 - 2026-12-30
 
 - Require both Python lanes to match a reviewed inventory of test methods and evaluation cases. Reject partial or skipped execution.

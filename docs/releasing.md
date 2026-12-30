@@ -19,6 +19,27 @@ Verify the installed version and bundled skills, including their relative refere
 
 For updates, use the current CLI's documented marketplace/plugin update path (`--help`); if removal/re-addition is required, preserve unrelated installations and user configuration. The source archive is reproducible from runtime file bytes, not dependent on an absolute local path or checkout time.
 
+## Prepare while scans finish
+
+For steps 3–5, use a reviewed local checkout with Python 3.11 or later and authenticated GitHub CLI access. Never run unreviewed PR code with credentials. Keep managed Python and Actions scanning on the extended suite. Recheck provider eligibility before relying on overlays. A default-suite-only optimization would remove required queries.
+
+On the exact reviewed PR head, build with `python3 scripts/release.py build --require-clean`. Inspect the ZIP members and build record. Record its SHA-256 as `digest` and verify the PR before merging.
+
+```bash
+python3 scripts/release_checks.py --sha "$head" --ref "refs/pull/$pr/head"
+```
+
+After merge, verify that the merged tree matches the reviewed tree. From a fresh worktree at that full merge SHA, the following sequence overlaps a separate clean build with the protected checks. Set the reviewed version and release notes path first. Use this sequence only for an authorized release.
+
+```bash
+python3 scripts/prepare_release.py --pr "$pr" --head "$head" --merge "$merge" --sha256 "$digest" &&
+  git push origin "$merge:refs/tags/v$version" &&
+  gh release create "v$version" --verify-tag --title "CI Health $version" --notes-file "$notes" \
+    "dist/ci-health-$version.zip" "dist/ci-health-$version.sha256"
+```
+
+Both helpers only read GitHub. Preparation uses the same clean build as step 4, compares the reviewed digest, verifies both workflows and fresh analysis uploads on each revision, checks alerts and compares effective SARIF rule IDs across revisions. It exposes `dist/` only after rechecking job identities and staged files. Stop on missing, changed or failed evidence. Investigate changes to the scanner or query set before retrying. Always perform step 6.
+
 ## Verify the published release
 
 Use the clean checkout and `dist/build-info.json` from step 4. Obtain the full merged commit ID from the reviewed PR, the actual published tag from GitHub and its resolved commit ID (peel an annotated tag). Download both published assets into a new private directory, separate from the build output.

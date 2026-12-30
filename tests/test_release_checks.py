@@ -64,7 +64,7 @@ class ReleaseChecksTests(unittest.TestCase):
                 return response
 
             with patch.object(gate, "get", side_effect=read), patch.object(gate.time, "sleep") as sleep:
-                self.assertEqual(gate.wait_for_checks(SHA, ref), data["code-scanning/analyses"])
+                self.assertEqual(gate.wait_for_checks(SHA, ref)[0], data["code-scanning/analyses"])
                 sleep.assert_called_once()
                 self.assertEqual(paths[0], paths[1])
                 self.assertEqual(paths[1], paths[-1])
@@ -144,7 +144,7 @@ class ReleaseChecksTests(unittest.TestCase):
         data = fixture(MASTER)
         scans = data["code-scanning/analyses"]
         scans.append(dict(scans[0], created_at=OLD))
-        self.assertEqual(self.verify(data), scans[:2])
+        self.assertEqual(self.verify(data)[0], scans[:2])
         scans[-1]["created_at"] = END
         with self.assertRaises(ValueError):
             self.verify(data)

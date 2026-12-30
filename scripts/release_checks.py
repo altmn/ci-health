@@ -133,7 +133,7 @@ def wait_for_checks(sha, ref):
         latest = checks(sha)
         if not latest or any(latest[name]["id"] != jobs[name]["id"] for name in REQUIRED):
             raise ValueError("Checks changed during verification")
-        return scans
+        return scans, {name: job["id"] for name, job in jobs.items()}
     except (KeyError, TypeError, AttributeError) as exc:
         raise ValueError("Incomplete GitHub release evidence") from exc
 
