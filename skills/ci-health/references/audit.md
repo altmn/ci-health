@@ -27,7 +27,7 @@ Record UTC endpoints and source identities. Separate prerequisite, dispatch, app
 
 ## Discover consequential work
 
-Identify the relevant event and workflow families, then apply the following optimization questions across the inventory. Give expensive, frequent, repeated, and critical-path work deeper analysis. Without timings, visible fanout, repeated commands, and nested loops identify promising leads.
+Identify the relevant event and workflow families and screen every [issue category](categories.md) across them. Use these questions to prioritize deeper analysis. Give expensive, frequent, repeated, and critical-path work deeper analysis. Without timings, visible fanout, repeated commands, and nested loops identify promising leads.
 
 | Question | Evidence and reference |
 |---|---|
@@ -62,7 +62,7 @@ Group retries of the same failure into one detection episode while retaining eve
 
 ## Finish within the declared scope
 
-Close the [inspection inventory](inspection.md#finish-and-report) before giving an overall audit conclusion. Compare shared work across lanes, including across delegated assignments. Identify source inspection, observed execution, and controlled measurements as applicable so the coverage record makes clear what the evidence establishes.
+Reconcile [category coverage](categories.md#reconcile-before-reporting) alongside command coverage. Close the [inspection inventory](inspection.md#finish-and-report) before giving an overall audit conclusion. Compare shared work across lanes, including across delegated assignments. Identify source inspection, observed execution, and controlled measurements as applicable so the coverage record makes clear what the evidence establishes.
 
 Lead with the most consequential supported opportunities, including changes to the work itself when the evidence warrants them. Describe the latency/demand mechanism, evidence strength, tradeoffs, and first validation. Distinguish work removed, moved to another stage, and completed sooner through more capacity. If the highest-impact lead is unmeasured, identify the smallest evidence collection that would change the priority. Keep incidental operational notes secondary and delimit material unexamined work.
 

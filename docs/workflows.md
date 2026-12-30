@@ -6,6 +6,8 @@ The [starter prompts](../README.md#try-it) cover the common tasks. This guide pr
 
 [CI Health](../skills/ci-health/SKILL.md) audits repository CI, establishes baselines, diagnoses bottlenecks, and validates proposed improvements. Findings distinguish suspected, supported, confirmed, and resolved. Audits investigate material commands and delivery gates, including inner test operations and preparation that test counts can hide.
 
+A comprehensive audit screens the [full issue inventory](../skills/ci-health/references/categories.md) across workflow families. Its coverage summary accounts for checks with and without findings, justified exclusions and outstanding gaps. The offline checker flags omissions and open items. Evidence quality still requires review. Optimize applies the inventory to the target and its alternatives. Preflight applies it to affected paths and consumers.
+
 The goal is fast, trustworthy feedback and sustainable throughput. Cost is a supporting metric. Operational checks belong in the investigation when they materially affect CI demand or useful feedback, or when explicitly requested. Scheduled work can consume substantial resources or supply required evidence. An unrelated cleanup or recovery failure does not automatically outrank CI optimization.
 
 For a slow PR, ask which requirement [delayed merge readiness](../skills/ci-health/references/measurement.md#pr-readiness-and-demand) most often and which [checks earned their cost](../skills/ci-health/references/audit.md#which-checks-earn-their-cost). Supply revision, policy and review events alongside workflow observations. With `summarize --rates CARD --out FILE`, the helper also estimates time and cost added by billing minimums and rounding for each job family.

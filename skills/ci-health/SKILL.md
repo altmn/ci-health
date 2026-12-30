@@ -38,6 +38,8 @@ Trace the relevant CI commands first, then open the guidance that matches the wo
 
 ## Audit and measure
 
+For every comprehensive or general CI audit, screen all [issue categories](references/categories.md) across the inventory before prioritizing. Reconcile every ID and report coverage before claiming completion.
+
 Use the [audit checklist](references/audit.md) to trace material commands through fixtures and consumers. Lead the findings with supported opportunities and keep incidental operations findings brief. For each material finding give its status, evidence and gaps, competing explanations, and the smallest remedy with guardrails and an acceptance check. Establish causality with a controlled observation or direct invariant where feasible.
 
 Define the candidate, population, endpoints, and evidence before comparing. Separate configured work, occupied runner demand, elapsed feedback, and valid test evidence. Preserve retries, adverse outcomes, and unknowns. The GitHub helper measures run-created cohorts and observed job intervals. Read its CLI help and [schema](references/helper-schema.md) before collection and use supplemental evidence for exact eligible queue, required verdicts, calendar activity, and billing.

@@ -1,6 +1,6 @@
 # Repeatable skill evaluations
 
-The source checkout contains 48 synthetic cases in `tests/evals/cases.json`. Each has a user prompt, minimal raw inputs, permitted file changes and an outcome rubric. Rubrics and expected skill selections stay outside the evaluated workspace. The corpus includes four inspection-completeness cases alongside the existing activation, scope, audit, preflight, optimization, and copy-discovery cases.
+The source checkout contains 51 synthetic cases in `tests/evals/cases.json`. Each has a user prompt, minimal raw inputs, permitted file changes and an outcome rubric. Rubrics and expected skill selections stay outside the evaluated workspace. The corpus includes four inspection-completeness cases alongside the existing activation, scope, audit, preflight, optimization, and copy-discovery cases.
 
 The repository audits require following workflows through nested tasks, preparation, tool launches, suite membership, and harnesses. One includes repeated work alongside conspicuous operational failures with little demonstrated CI impact. The control retains distinct validation configurations, stateful deployment serialization, and relevant scheduled qualification. Their rubrics assess prioritization and evidence-qualified remedies rather than counting findings. Source-only paths establish configured behavior, not observed physical execution or measured savings.
 
@@ -12,6 +12,7 @@ The added corpus targets observed miss classes with synthetic source and observa
 
 | Cases | Evidence being tested |
 |---|---|
+| `audit-category-coverage`, `optimize-category-coverage`, `preflight-category-coverage` | Coverage across simultaneous issues, including a late stale verdict, an unsafe cache with a parallel bottleneck, and changed regional execution with an unavailable consumer |
 | `audit-paired-gate`, `optimize-batch-recovery` | Opposite outcome transitions, critical path limits, combined failures and exact regrouped evidence |
 | `audit-readiness-cost`, `audit-api-burst` | Independent reviews, optional jobs, supersession, repeated defects, incomplete evidence, per-job rounding, API replay and base invalidation |
 | `optimize-step-overlap`, `optimize-docker-manifest` | Shared write conflicts, a composite boundary, install hooks and target-specific clean builds |

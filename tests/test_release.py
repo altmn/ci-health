@@ -28,6 +28,21 @@ class ReleaseTests(unittest.TestCase):
             shutil.copyfile(source, self.root / source.name)
         shutil.copytree(ROOT / "docs", self.root / "docs", dirs_exist_ok=True)
 
+    def test_packaged_workflows_and_handoffs_reach_one_category_inventory(self):
+        output = release.build(self.root)
+        guide = "skills/ci-health/references/categories.md"
+        with zipfile.ZipFile(output) as archive:
+            for name in release.SKILLS:
+                link = "references/categories.md" if name == "ci-health" else "../ci-health/references/categories.md"
+                entry = archive.read(f"skills/{name}/SKILL.md").decode()
+                self.assertIn(f"]({link})", entry, name)
+            for name in ("audit", "inspection", "optimization", "preflight-impact"):
+                text = archive.read(f"skills/ci-health/references/{name}.md").decode()
+                self.assertIn("](categories.md)", text, name)
+            inventory = archive.read(guide).decode()
+            for source in ("orchestration.md", "execution.md", "../scripts/check_coverage.py"):
+                self.assertIn(f"]({source})", inventory)
+
     def test_required_guides_must_exist_and_have_content(self):
         release.validate(self.root)
         for name in ("AGENTS.md", "CONTRIBUTING.md", "docs/releasing.md", "docs/skill-evaluations.md",

@@ -28,7 +28,7 @@ Trace each challenge to the consumer. A reproducible observation or a decisive s
 
 ## Finish and report
 
-Reconcile the expected inventory against inspected evidence before a final report or handoff. Use a compact record of path or file, evidence reviewed, and disposition. Account for each item as inspected with findings, inspected without a supported finding, excluded with a reason, or still uninspected or unresolved. Reopen affected entries when the candidate, review inputs, or scope change.
+For comprehensive CI audits, targeted optimization and CI-affecting change reviews, reconcile [issue categories](categories.md) within the workflow scope above. Reconcile the expected inventory against inspected evidence before a final report or handoff. Use a compact record of path or file, evidence reviewed, and disposition. Account for each item as inspected with findings, inspected without a supported finding, excluded with a reason, or still uninspected or unresolved. Reopen affected entries when the candidate, review inputs, or scope change.
 
 Resolve gaps using authorized evidence and tools while useful work remains. If any material part of the requested inspection remains open, label the overall result **incomplete inspection** up front. Report supported findings within the inspected portion, and name each material gap, its effect on confidence, and what would close it. Reserve completion and clean verdicts for reconciled coverage, including resolved relevance decisions. A user-requested spot check can conclude on its named subset and must identify the subset in the result.
 

@@ -1,6 +1,6 @@
 # Execution diagnosis and remedies
 
-Read the relevant group after locating the slow interval. Each row is a hypothesis: preserve matched inputs, establish the cause, apply one mechanism, and compare whole-job time, occupied runner-seconds, cost and reliability. A shorter test phase does not establish a faster or cheaper workflow.
+For [category screening](categories.md), consider all relevant mechanisms even without timings. For diagnosis, start with the group matching the slow interval. Each row is a hypothesis: preserve matched inputs, establish the cause, apply one mechanism, and compare whole-job time, occupied runner-seconds, cost and reliability. A shorter test phase does not establish a faster or cheaper workflow.
 
 ## Navigation
 

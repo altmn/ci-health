@@ -1,5 +1,29 @@
 # Validation
 
+## Category coverage — 2026-12-30
+
+Fresh, directed Codex CLI 0.179.0 trials ran in separate disposable Git workspaces with staged skills and synthetic inputs. Review included commands and outputs, answers, file hashes and Git state. The first Optimize and Preflight answers found the substantive issues but omitted category IDs. Their entrypoints now explicitly request a scoped coverage line. Only these two entrypoints changed between snapshots.
+
+| Case | Observed behavior |
+|---|---|
+| `audit-category-coverage` | Replayed the final consumer accepting a stale pass for a failed head. Preserved all 96 distinct contracts, identified duplicate compilation and superseded work, and left elapsed and billing effects unknown. The offline checker accepted all 73 IDs. The answer grouped inspected IDs and justified exclusions including the absent merge queue. |
+| `optimize-category-coverage` | Bounded readiness improvement at 15 seconds, identified wrong-source reuse and opposite result flips despite the flat pass rate, and called for matched pilot evidence. The repeat named applicable IDs and excluded unrelated paths. |
+| `preflight-category-coverage` | Led with incomplete inspection for the unavailable publication consumer while retaining doubled configured work and loss of cancellation. Distinguished a required compile from the duplicate. The repeat identified open gate and reporting checks separately from the confirmed work. |
+| `preflight-explicit-copy` | Checked the workflow and test boundary and returned a brief no-impact result for independent documentation. |
+
+The audit ran on the first snapshot. Both scoped workflows ran on both snapshots and the copy control ran on the second. Files and Git state stayed unchanged. The runner left activation unknown. Traces showed staged reference reads for the three issue cases, with some compound commands and partial entrypoint reads. Treat these as directed behavior checks. Automatic routing, reliable delegation, model-to-model consistency and live performance remain unverified. Coverage accounting alone cannot establish whether evidence supports a judgment.
+
+Hashes use SHA-256 over Python `json.dumps(value, sort_keys=True).encode()`. For skills, the value maps paths relative to `skills/` to file SHA-256 values. For each case it is the full case record.
+
+| Input | SHA-256 |
+|---|---|
+| First skills snapshot | `7638c8201704b16a86c1404f9796db6893c6a1d55920bfef14d57112922bfcd6` |
+| Second skills snapshot | `f3f2301b6e89172b6215333d1021dd9c966c360cc0d71f68f6c57a64ac2cc7fe` |
+| Audit | `bf6cf5b8c047a7401d1b12b279cf35087e4dd6992c20d495fb6ca1ca98c7f3b7` |
+| Optimize | `2466f0c90968fdb5053332deb6813ca293f9ec953eb96110ba69258f21eb578c` |
+| Preflight | `6cbb5af35c09f487b5674d98a547ba579eef5621e31e9b8a5f2c70784f80d774` |
+| Copy control | `30ccbfdd8d4d0529a29f55bf79a6af02234cfe7b2b5b217350041b26dcabc121` |
+
 ## Cancellation and rerun accounting — 2026-12-30
 
 A fresh Codex CLI session in a disposable read-only workspace received the staged audit skill, a synthetic two-attempt v1 capture and a rate card. It inspected the raw and normalized jobs and ran the local summary command without a supplied answer. Review of the trace and response confirmed three executions totaling 72 runner-seconds and three rounded minutes at $0.01 each. It distinguished the 12-second cancellation from the unallocated placeholder and the carried success from a genuine rerun. It left the required verdict unverified because policy and complete shard evidence were missing.
