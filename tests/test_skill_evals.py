@@ -180,7 +180,7 @@ class SkillEvaluationTests(unittest.TestCase):
         workspace, staged, before = evaluations.prepare_case(case, self.directory / "case")
         branch = subprocess.run(["git", "-C", str(workspace), "symbolic-ref", "--short", "HEAD"],
                                 check=True, capture_output=True, text=True).stdout.strip()
-        self.assertEqual(branch, "codex/skill-eval")
+        self.assertEqual(branch, "codex/task")
         self.assertEqual(before["AGENTS.md"]["sha256"], evaluations.sha256(evaluations.CONSTRAINTS.encode()))
         self.assertEqual((workspace / "AGENTS.md").read_text(), evaluations.CONSTRAINTS)
 
@@ -237,6 +237,11 @@ class SkillEvaluationTests(unittest.TestCase):
         def start(command, **kwargs):
             if command[0] != "offline-codex":
                 return popen(command, **kwargs)
+            workspace = Path(command[command.index("--cd") + 1])
+            self.assertEqual(kwargs["cwd"], workspace)
+            self.assertEqual(kwargs["env"]["PWD"], str(workspace))
+            self.assertNotIn(case, " ".join(command))
+            self.assertNotIn(str(out), " ".join(command))
             if content is not None:
                 Path(command[command.index("--output-last-message") + 1]).write_bytes(content)
             for event in events:
@@ -411,7 +416,7 @@ class SkillEvaluationTests(unittest.TestCase):
     def test_git_setup_and_expected_skills_are_validated(self):
         invalid = [
             {"git": []}, {"git": {"base_files": []}}, {"git": {"base_files": {}, "surprise": {}}},
-            *({"git": {"base_files": {}, "base_ref": ref}} for ref in ("-bad", "HEAD", "codex/skill-eval", "bad..ref", "a.lock", "a//b", "a b", "a^b")),
+            *({"git": {"base_files": {}, "base_ref": ref}} for ref in ("-bad", "HEAD", "codex/task", "bad..ref", "a.lock", "a//b", "a b", "a^b")),
             *({"git": {"base_files": {}, key: {path: "bad"}}} for key in ("base_files", "head_files", "index_files")
               for path in ("../escape", ".git/config", ".GIT/config", ".agents/injected", "AGENTS.md")),
             {"expected_skills": ["unrecognized"]}, {"expected_skills": ["ci-health", "ci-health"]},

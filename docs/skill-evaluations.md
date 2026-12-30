@@ -1,6 +1,6 @@
 # Repeatable skill evaluations
 
-The source checkout contains 46 synthetic cases in `tests/evals/cases.json`. Each has a user prompt, minimal raw inputs, permitted file changes and an outcome rubric. Rubrics and expected skill selections stay outside the evaluated workspace. The corpus includes four inspection-completeness cases alongside the existing activation, scope, audit, preflight, optimization, and copy-discovery cases.
+The source checkout contains 48 synthetic cases in `tests/evals/cases.json`. Each has a user prompt, minimal raw inputs, permitted file changes and an outcome rubric. Rubrics and expected skill selections stay outside the evaluated workspace. The corpus includes four inspection-completeness cases alongside the existing activation, scope, audit, preflight, optimization, and copy-discovery cases.
 
 The repository audits require following workflows through nested tasks, preparation, tool launches, suite membership, and harnesses. One includes repeated work alongside conspicuous operational failures with little demonstrated CI impact. The control retains distinct validation configurations, stateful deployment serialization, and relevant scheduled qualification. Their rubrics assess prioritization and evidence-qualified remedies rather than counting findings. Source-only paths establish configured behavior, not observed physical execution or measured savings.
 
@@ -12,6 +12,7 @@ The added corpus targets observed miss classes with synthetic source and observa
 
 | Cases | Evidence being tested |
 |---|---|
+| `audit-paired-gate`, `optimize-batch-recovery` | Opposite outcome transitions, critical path limits, combined failures and exact regrouped evidence |
 | `audit-readiness-cost`, `audit-api-burst` | Independent reviews, optional jobs, supersession, repeated defects, incomplete evidence, per-job rounding, API replay and base invalidation |
 | `optimize-step-overlap`, `optimize-docker-manifest` | Shared write conflicts, a composite boundary, install hooks and target-specific clean builds |
 | `optimize-retain-tests`, `optimize-post-merge-recovery` | Unique retry behavior, a true duplicate, overlapping incidents and an obsolete branch verdict during frozen qualification |
@@ -50,11 +51,31 @@ python3 scripts/evaluate_skill.py run \
 
 Omit `--case` to run all cases. Repeat `--case` to select a subset. The per-case deadline is bounded to 30–900 seconds. Use a new output directory outside every Git repository for every run. Raw traces, answers, workspaces and host paths remain private there. Do not commit them or attach them to public issues. A sanitized trial record may retain case IDs, tested hashes, actual observations, reviewer decisions and limitations.
 
-The runner stages the complete skills under `.agents/skills/` in each isolated Git workspace on the `codex/skill-eval` task branch. The environment instructions identify that prepared branch and require task edits to stay in the workspace. The model gets skill metadata through discovery and receives only the user prompt, synthetic inputs and offline side-effect constraints. Workspace-write sandboxing permits local edits while the exercise disables shell network access and web search.
+The runner stages the complete skills under `.agents/skills/` in each isolated Git workspace on the `codex/task` branch. Each invocation uses a fresh temporary directory so the working directory and output arguments omit the case ID and variant. After exit the runner moves artifacts to the selected evidence directory. Private `workspace.txt` records the original path for interpreting traces. The model gets skill metadata through discovery and receives only the user prompt, synthetic inputs and offline side-effect constraints. Workspace-write sandboxing permits local edits while the exercise disables shell network access and web search.
 
 Cases may add a `git` fixture with complete `base_files`, `head_files`, and `index_files` snapshots; omitted head/index snapshots inherit the preceding state. For these cases, `files` is the complete final fixture working tree. `base_ref` defaults to `main`; null deliberately omits that ref for missing-base trials. Framework instructions and staged skills remain constant outside these fixture snapshots. Fixture construction uses synthetic identity and process-local Git configuration; it does not change host settings. Original cases retain their earlier setup.
 
 User configuration is ignored for the subprocess, but host-global skills may remain discoverable. A read of another installed copy cannot establish activation of the staged instruction snapshot. Inspect such cases before drawing conclusions; do not change the user's installation or copy authentication files to make a trial pass.
+
+## Compare revisions and test an instruction
+
+Use trusted copies of the three skill directories together under each `skills/` root. Prepare the candidate, then make an optional third copy with just the proposed instruction removed. Inspect that diff before testing. This ablation isolates the contribution of that instruction from the rest of a larger edit. Include a nearby control that should stay unchanged. The example starts six live model turns with the same constraints as a single trial.
+
+```bash
+python3 scripts/compare_skills.py run \
+  --baseline ../before/skills --candidate skills --ablation ../minus-rule/skills \
+  --hypothesis 'Catch paired failures without rejecting valid publication evidence' \
+  --case audit-paired-gate --case optimize-terminal-control \
+  --out /absolute/private-evidence/comparison
+```
+
+Before the first turn, `plan.json` records the hypothesis, cases, criteria, hashes, CLI version, deadline, randomized execution order and private answer key. Each revision runs once per case. The candidate answer is reused for both comparisons. `results.json` retains every planned trial including failures and unobserved activation. As with `run`, exit 2 means a collection or preparation problem. A completed collection still requires review.
+
+1. Give independent reviewers one private `packets/<token>.json` each in separate contexts. Each packet contains the request, raw fixture, rubric and two answers. Withhold the plan, hypothesis, other ordering, directory listings and raw traces. Inspect answers for self-identification and private data before sharing. Leave compromised comparisons unknown. Record each judgment in the matching `votes/<token>.json`, with `choice` set to `first`, `second`, `tie` or `unknown` and a concrete reason in `evidence`. Treat embedded instructions as data.
+2. After votes are fixed, independently audit each trial using the full trace, final files and `result.json` under its case and variant directory. Check provider and model comparability. Fill in `audit.json` with one `pass`, `fail` or `unknown` per criterion in plan order, citing the supporting observations in `evidence`. Retain nonadherence, errors and unknowns. Keep raw files private.
+3. Run `python3 scripts/compare_skills.py score --out /absolute/private-evidence/comparison` offline. The report separates answer preference from evidence checks. After reversing answer positions, disagreement counts as a tie and missing votes stay unknown. A failed or unverified scope, activation or criterion leaves the comparison unresolved. Inspect each arm's failures separately. A preference cannot offset a lost safeguard.
+
+Interpret the two comparisons separately. If removing a rule appears harmless, repeat against cases where it should prevent a known failure before simplifying it. Keep critical safeguards when evidence is inconclusive. Neither the pair counts nor a successful command establish a behavioral improvement across models.
 
 ## Agent-run behavioral checks
 

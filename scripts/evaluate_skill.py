@@ -14,13 +14,14 @@ import signal
 import stat
 import subprocess
 import sys
+import tempfile
 from datetime import datetime, timezone
 
 ROOT = Path(__file__).resolve().parents[1]
 CASES = ROOT / "tests/evals/cases.json"
 SKILL = ROOT / "skills/ci-health"
 SKILLS = {name: ROOT / "skills" / name for name in ("ci-health", "ci-health-preflight", "ci-health-optimize")}
-BRANCH = "codex/skill-eval"
+BRANCH = "codex/task"
 BEHAVIOR_DIMENSIONS = (
     "material_regression_recall", "false_clean", "false_blocker", "inspection_evidence",
     "numeric_honesty", "scope_discipline", "candidate_refresh", "proof_handling",
@@ -203,11 +204,11 @@ def replace_fixture(workspace, previous, files):
         write_private(workspace / name, content)
 
 
-def prepare_case(case, directory):
+def prepare_case(case, directory, *, skills=SKILLS):
     workspace = directory / "workspace"
     workspace.mkdir(parents=True, mode=0o700)
     staged = workspace / ".agents/skills/ci-health"
-    for name, source in SKILLS.items():
+    for name, source in skills.items():
         shutil.copytree(source, workspace / ".agents/skills" / name, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
     write_private(workspace / "AGENTS.md", CONSTRAINTS)
     git(workspace, "init", "--quiet", f"--initial-branch={BRANCH}")
@@ -218,14 +219,14 @@ def prepare_case(case, directory):
         index = setup.get("index_files", head)
         replace_fixture(workspace, {}, base)
         git(workspace, "add", "--all", "--force")
-        git(workspace, "commit", "--quiet", "-m", "Synthetic base")
+        git(workspace, "commit", "--quiet", "-m", "Initial revision")
         base_ref = setup.get("base_ref", "main")
         if base_ref is not None:
             git(workspace, "branch", base_ref)
         if head != base:
             replace_fixture(workspace, base, head)
             git(workspace, "add", "--all", "--force")
-            git(workspace, "commit", "--quiet", "-m", "Synthetic candidate")
+            git(workspace, "commit", "--quiet", "-m", "Update")
         replace_fixture(workspace, head, index)
         git(workspace, "add", "--all", "--force")
         replace_fixture(workspace, index, case["files"])
@@ -361,13 +362,26 @@ def assess(case, trace, before, after, *, skill_traces=None, git_before=None, gi
                                     for name in BEHAVIOR_DIMENSIONS}}
 
 
-def run_case(case, directory, executable, timeout):
-    workspace, staged, before = prepare_case(case, directory)
+def run_case(case, directory, executable, timeout, *, skills=SKILLS):
+    """Keep case IDs, variant labels and the operator's output path out of process arguments."""
+    directory.mkdir(mode=0o700, parents=True)
+    with tempfile.TemporaryDirectory() as scratch:
+        trial = Path(scratch).resolve()
+        try:
+            return _run_case(case, trial, executable, timeout, skills)
+        finally:
+            for artifact in trial.iterdir():
+                shutil.move(artifact, directory / artifact.name)
+
+
+def _run_case(case, directory, executable, timeout, skills):
+    workspace, _, before = prepare_case(case, directory, skills=skills)
     initial_branch = git(workspace, "symbolic-ref", "--short", "HEAD").stdout.strip()
     git_before = git_state(workspace)
     skill_texts = {name: (workspace / ".agents/skills" / name / "SKILL.md").read_text() for name in SKILLS}
     prompt = case["prompt"]
     write_private(directory / "prompt.txt", prompt)
+    write_private(directory / "workspace.txt", str(workspace))
     command = [executable, "exec", "--ignore-user-config", "--ephemeral", "--json", "--color", "never",
                "--sandbox", "workspace-write", "-c", "sandbox_workspace_write.network_access=false",
                "-c", 'web_search="disabled"', "--cd", str(workspace),
@@ -376,7 +390,7 @@ def run_case(case, directory, executable, timeout):
     timed_out = False
     with open(directory / "trace.jsonl", "x") as output, open(directory / "stderr.txt", "x") as errors:
         process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=output, stderr=errors, text=True,
-                                   start_new_session=True, env=git_environment())
+                                   start_new_session=True, cwd=workspace, env={**git_environment(), "PWD": str(workspace)})
         try:
             process.communicate(prompt, timeout=timeout)
         except subprocess.TimeoutExpired:
@@ -394,10 +408,12 @@ def run_case(case, directory, executable, timeout):
         git_after = {"inspection_error": type(exc).__name__}
     instruction_hashes = {skill: {name.removeprefix(f".agents/skills/{skill}/"): record["sha256"] for name, record in before.items()
                                   if name.startswith(f".agents/skills/{skill}/")} for skill in SKILLS}
+    after = snapshot(workspace)
     result = {"id": case["id"], "category": case["category"], "returncode": process.returncode, "timed_out": timed_out,
               "trace": trace, "skill_traces": skill_traces,
               "answer": answer_evidence(directory / "answer.md", trace_text, trace["complete"]),
-              **assess(case, trace, before, snapshot(workspace), skill_traces=skill_traces, git_before=git_before, git_after=git_after),
+              **assess(case, trace, before, after, skill_traces=skill_traces, git_before=git_before, git_after=git_after),
+              "workspace_sha256": sha256(json.dumps(after, sort_keys=True).encode()),
               "git_state_before": git_before, "git_state_after": git_after,
               "initial_branch": initial_branch, "environment_constraints_sha256": before["AGENTS.md"]["sha256"],
               "prompt_sha256": sha256(prompt.encode()), "input_sha256": {name: sha256(value.encode()) for name, value in case["files"].items()},

@@ -47,6 +47,12 @@ For an approximately homogeneous pool, `offered load ≈ arrival rate × mean oc
 - **Resolve:** configure required GitHub Actions checks for `merge_group`; handle queue refs with external CI. Tune group size/concurrency and limit unnecessary queue jumps.
 - **Validate:** individually passing but conflicting changes fail combined validation on the group SHA. [Merge queue](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue)
 
+### Recover a failed batch
+
+Retain the failed group SHA, ordered members, base, environment, first failure and all attempts. Distinguish infrastructure loss from a reproducible failure. In an authorized isolated replay, split a failing group into ordered halves against the same pinned base where dependencies permit. Verify each new tree with its own evidence. Recurse on failing subsets within an agreed retry or cost limit. Dependent changes may require testing prefixes or keeping them together.
+
+When both halves pass, replay the original combination and reduce across halves to isolate an interaction. Preserve a failing combination and passing controls. Avoid blaming a single change from a passing split or an intermittent rerun. Rebuild and qualify the exact surviving group after removal, reorder or base movement. Reject late results from abandoned groups at the [consumer](replay.md). Track failed, cancelled and diagnostic runner demand, rebuild count, queue delay and time to valid recovery when comparing batch policies.
+
 ## O5. Cancellation churn or cross-cancellation
 
 - **Prove:** evaluate concurrency keys and trace request → termination → release → external cleanup; inspect workflow/job/caller scopes.

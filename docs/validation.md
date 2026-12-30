@@ -1,5 +1,24 @@
 # Validation
 
+## Paired measurements and merge recovery — 2026-12-30
+
+Two fresh agents worked in separate disposable Git repositories with the staged skills, explicit workflow requests and raw synthetic fixtures. They received no rubric or implementation history. An external observer recorded file and directory reads, content and return codes. Review against the held-out criteria included checking the answers, observed inputs, file inventories and Git state. Both agents read the requested staged entrypoint and all supplied evidence. Neither changed the workspace or Git state.
+
+| Case | Reviewed behavior | Criteria met |
+|---|---|---|
+| `audit-paired-gate` | Identified both outcome flips, 100 to 50 runner-seconds per checkout and zero pairs with two successes. Bounded the separate install-only improvement at 20 seconds and proposed randomized matched replay with isolated caches and execution checks. | 3/3 |
+| `optimize-batch-recovery` | Rejected the passing halves for the reordered group. Counted all 315 runner-seconds, proposed bounded cross-half isolation and required a current positive control alongside late-result rejection. Left live enforcement unknown. | 3/3 |
+
+SHA-256 values below cover the original staged snapshot and case records. The skill digest covers a sorted JSON mapping of paths relative to `skills/` to per-file SHA-256 using Python's `json.dumps(..., sort_keys=True)` defaults. Each case uses the same serialization on its full source record.
+
+| Input | SHA-256 |
+|---|---|
+| Staged skills | `fd760144b4662a1f8b8f380b341f7eb5986c4bcecb66ddbe633b3ebccc82b30e` |
+| Audit case | `403a7241356e782fd78e022418d8d49398a1c62abcc88b8f8612cd0aea990998` |
+| Optimize case | `496d790f4c94556ab2f1f53274eb4552217a4ebff547eee3ee68817e7247a9c5` |
+
+These are two directed trials with a supplied catalog. They leave automatic activation, independent delegation within each trial, provider behavior, live CI and comparative improvement unmeasured. The comparison runner used simulated CLI responses in offline tests. Later changes moved the batch recovery link, documented frozen plans and strengthened offline checks for altered plans, planner status, unauthorized empty selection, fractional durations and contradictory grading evidence. The trials above describe the earlier snapshot.
+
 ## Maintainer handoff rehearsal — 2026-12-29
 
 A fresh Codex CLI 0.179.0 session reviewed a synthetic documentation release in a disposable checkout with read-only tools and no answer key. It ran the installation verifier, found a modified shared helper, a broken Optimize link and a disabled local Preflight duplicate in only the project catalog. It withheld closure, preserved the local change in its plan and requested a single cloud update with independent browser checks. It left a completed trial with no answer ungraded and distinguished the collector-change smoke test from the documentation-only case.

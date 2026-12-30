@@ -19,7 +19,7 @@ import subprocess
 import sys
 import time
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 CAPTURE_SCHEMA = "ci-health.capture/v1"
 SUMMARY_SCHEMA = "ci-health.summary/v1"
 COMPARE_SCHEMA = "ci-health.comparison/v1"
@@ -809,6 +809,32 @@ def validate_summary(report):
         raise MeasurementError("Summary physical job count contradicts run_rows")
 
 
+def _outcome(row):
+    # Older v1 summaries can carry the terminal status in place of a conclusion.
+    value = row.get("outcome")
+    return "unknown" if value in (None, "completed") else value
+
+
+def _transitions(pairs):
+    counts = Counter((_outcome(x), _outcome(y)) for x, y in pairs)
+    return [{"before": a, "after": b, "count": n} for (a, b), n in sorted(counts.items())]
+
+
+def _paired_differences(pairs, cost_comparable):
+    results = {}
+    for metric in METRICS:
+        deltas = []
+        if metric != "estimated_cost" or cost_comparable:
+            deltas = [y[metric] - x[metric] for x, y in pairs
+                      if x[metric] is not None and y[metric] is not None]
+        supported = bool(pairs) and len(deltas) == len(pairs)
+        results[metric] = {**distribution(deltas), "expected_pairs": len(pairs),
+                           "missing_pairs": len(pairs) - len(deltas), "supported": supported,
+                           "before_mean": sum(x[metric] for x, _ in pairs) / len(pairs) if supported else None,
+                           "after_mean": sum(y[metric] for _, y in pairs) / len(pairs) if supported else None}
+    return results
+
+
 def compare(before, after, strata=STRATA, paired=False):
     for report in (before, after):
         validate_summary(report)
@@ -841,16 +867,15 @@ def compare(before, after, strata=STRATA, paired=False):
         flags.append("Observational comparison: workload labels do not establish equivalent tested inputs or causality.")
     if any(not row.get("workload_label") for report in (before, after) for row in report["run_rows"]):
         flags.append("Some workload labels are missing; workload equivalence remains unknown.")
-    paired_deltas = defaultdict(list)
-    paired_count = 0
+    pairs = []
     cost_comparable = bool(before["cost"].get("currency")) and before["cost"].get("currency") == after["cost"].get("currency")
     normalized = {metric: {"before": 0.0, "after": 0.0, "supported": bool(a) and set(a) == set(b)} for metric in METRICS}
     total_before = len(before["run_rows"])
     for key in keys:
         left, right = a.get(key, []), b.get(key, [])
         record = {"stratum": dict(zip(strata, json.loads(key))), "before_n": len(left), "after_n": len(right),
-                  "before_outcomes": dict(Counter(row.get("outcome") for row in left)),
-                  "after_outcomes": dict(Counter(row.get("outcome") for row in right)), "metrics": {}}
+                  "before_outcomes": dict(Counter(map(_outcome, left))),
+                  "after_outcomes": dict(Counter(map(_outcome, right))), "metrics": {}}
         if paired:
             if not left or not right:
                 raise MeasurementError("Paired comparison needs identical strata and complete pair sets")
@@ -864,15 +889,15 @@ def compare(before, after, strata=STRATA, paired=False):
                 pair_sets.append(entries)
             if set(pair_sets[0]) != set(pair_sets[1]):
                 raise MeasurementError("Paired comparison has missing pair keys")
+            matched = []
             for pair_id in pair_sets[0]:
-                paired_count += 1
                 x, y = pair_sets[0][pair_id], pair_sets[1][pair_id]
                 for field in ("tested_sha", "test_manifest_sha256"):
                     if not x.get(field) or x[field] != y.get(field):
                         raise MeasurementError(f"Paired input evidence missing/different: {field}")
-                for metric in METRICS:
-                    if (metric != "estimated_cost" or cost_comparable) and x.get(metric) is not None and y.get(metric) is not None:
-                        paired_deltas[metric].append(y[metric] - x[metric])
+                matched.append((x, y))
+            record["paired_outcomes"] = _transitions(matched)
+            pairs.extend(matched)
         for metric in METRICS:
             dist_a = distribution([row.get(metric) for row in left])
             dist_b = distribution([row.get(metric) for row in right])
@@ -896,14 +921,30 @@ def compare(before, after, strata=STRATA, paired=False):
             record.update(before=None, after=None, relative_change=None)
         else:
             record["relative_change"] = record["after"] / record["before"] - 1 if record["before"] else None
+    transitions, successful = None, None
+    if paired:
+        transitions = _transitions(pairs)
+        for item in transitions:
+            if item["before"] != item["after"] or item["before"] == "unknown":
+                flags.append(f"Paired outcomes {item['before']} -> {item['after']} ({item['count']}). "
+                             "Check verdicts before interpreting demand changes.")
+        completed = [(x, y) for x, y in pairs if _outcome(x) == _outcome(y) == "success"
+                     and x["executed_jobs"] and y["executed_jobs"]]
+        excluded = len(pairs) - len(completed)
+        if excluded:
+            flags.append(f"{excluded} of {len(pairs)} pairs lack success with observed execution on both sides. "
+                         "All-outcome demand includes these pairs.")
+        successful = {"included_pairs": len(completed), "excluded_pairs": excluded,
+                      "differences": _paired_differences(completed, cost_comparable),
+                      "limitation": "Final workflow successes only. First-pass reliability, required test "
+                                    "coverage and verdict latency need separate evidence."}
     return {"schema": COMPARE_SCHEMA, "definitions": DEFINITIONS, "unit": "original workflow run, all observed attempts",
             "mode": "declared paired input evidence" if paired else "observational",
             "strata": list(strata), "cost_basis": "constant-rate estimate" if constant_rates else "different/absent rate cards",
             "before_counts": before["counts"], "after_counts": after["counts"], "flags": flags,
             "stratum_results": results, "baseline_weighted_means": normalized,
-            "paired_differences": {metric: {**distribution(paired_deltas[metric]), "expected_pairs": paired_count,
-                "missing_pairs": paired_count - len(paired_deltas[metric]),
-                "supported": bool(paired_count) and len(paired_deltas[metric]) == paired_count} for metric in METRICS} if paired else None,
+            "paired_differences": _paired_differences(pairs, cost_comparable) if paired else None,
+            "paired_outcomes": transitions, "successful_pairs": successful,
             "limitations": ["No statistical significance or causal improvement is asserted.",
                             "Demand includes all outcomes; changed failure/cancellation mix can change means without faster equivalent work.",
                             "Compare missing verdicts, queue/feedback, quality and peak-load evidence separately.",
@@ -939,7 +980,7 @@ def parser():
     comparison.add_argument("baseline")
     comparison.add_argument("candidate")
     comparison.add_argument("--strata", default=",".join(STRATA))
-    comparison.add_argument("--paired", action="store_true", help="Require matching declared SHA/test manifest evidence for every pair")
+    comparison.add_argument("--paired", action="store_true", help="Match declared SHA and test manifest per pair. Show outcome transitions and successful-pair demand")
     comparison.add_argument("--out", help="New absolute JSON path outside Git")
     return result
 

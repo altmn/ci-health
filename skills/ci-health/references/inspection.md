@@ -20,6 +20,12 @@ Once you have an initial inventory, assign independent inspection work to subage
 
 The lead owns the complete inventory. Record which assignments returned results and which source or observations substantiate their material claims. Reconcile overlap and cross-path effects, and inspect or reassign omissions and failed assignments. Work through the same inventory directly if delegation is unavailable or prohibited. Claim an independent trial only when you received and checked its actual result.
 
+### Challenge consequential changes
+
+For a material change to selection, reuse, required gates, exposure or publication, use an independent inspection assignment to try to invalidate the proposed result. Give the reviewer the exact candidate, contract and raw evidence before sharing the proposed verdict. Ask for a concrete case where required work disappears, stale evidence passes, or a legitimate control is blocked. Keep this within the caller's scope.
+
+Trace each challenge to the consumer. A reproducible observation or a decisive source invariant can establish a defect. Record the smallest counterexample, nearby valid control, effect and disposition. Distinguish supported risks from speculation and missing observations. Retest the affected path after correction. Stop repeating review when no new evidence or change warrants it. Label solo challenges and unresolved gaps explicitly. Existing shipping rules govern blockers.
+
 ## Finish and report
 
 Reconcile the expected inventory against inspected evidence before a final report or handoff. Use a compact record of path or file, evidence reviewed, and disposition. Account for each item as inspected with findings, inspected without a supported finding, excluded with a reason, or still uninspected or unresolved. Reopen affected entries when the candidate, review inputs, or scope change.

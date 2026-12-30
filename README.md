@@ -175,6 +175,7 @@ python3 skills/ci-health/scripts/ci_health.py compare --help
 | Install or manage the plugin | [Getting started](docs/getting-started.md) |
 | Understand workflow selection and acceptance | [Workflow guide](docs/workflows.md) |
 | Measure and compare CI | [Measurement contract](skills/ci-health/references/measurement.md) · [Commands and schemas](skills/ci-health/references/helper-schema.md) |
+| Check an experiment offline | [Latency bounds](skills/ci-health/references/optimization.md#bound-the-plausible-saving) · [Acceptance ledger](skills/ci-health/references/acceptance.md) · [Seeded gate replay](skills/ci-health/references/replay.md) |
 | Improve an existing pipeline | [Optimization playbook](skills/ci-health/references/optimization.md) · [Bun recipe](skills/ci-health/references/bun-ci.md) |
 | Inspect implementation and limits | [Architecture](docs/architecture.md) · [Validation](docs/validation.md) · [Known issues](docs/known-issues.md) |
 | Understand data handling | [Privacy](PRIVACY.md) · [Terms](TERMS.md) |

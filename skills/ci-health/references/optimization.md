@@ -25,6 +25,28 @@ Trace the real dependency graph through task wrappers, artifact consumers, test 
 
 Before deleting tests, [challenge each proposed removal](selection-and-reuse.md#test-removal-and-quarantine). For merge checks delayed by rate limits, [trace requests per event](orchestration.md#when-api-limits-delay-or-break-checks).
 
+For merge queue rebuilds, follow [batch recovery](orchestration.md#recover-a-failed-batch) before changing group size or reusing evidence.
+
+### Bound the plausible saving
+
+Identify the measured limiter and confirm it actually ran inside the timed region. For a duration-only change, replay the same graph with that work taking zero time. Recompute the endpoint across all required paths, including fixed waits. Reducing a 60-second install on a 600-second path can save at most 60 seconds. If a parallel 580-second check also gates readiness, the ceiling falls to 20 seconds.
+
+Save the graph outside Git and run `python3 scripts/ceiling.py GRAPH.json` from the CI Health directory using the [offline helper](../scripts/ceiling.py).
+
+```json
+{
+  "endpoint": "ready", "accelerate": ["install"], "claimed_saving_seconds": 60,
+  "nodes": {
+    "install": {"seconds": 60, "needs": []},
+    "unit": {"seconds": 540, "needs": ["install"]},
+    "lint": {"seconds": 580, "needs": []},
+    "ready": {"seconds": 0, "needs": ["unit", "lint"]}
+  }
+}
+```
+
+Use null for missing durations. Exit 1 flags an excessive claim or unknown bound, 2 an invalid graph. A plausible claim still needs [matched observations](experiments.md#2-use-two-complementary-evaluations). Explain larger changes through separate evidence for queueing, contention, cache effects, altered edges or missing work. Rebuild the model when those assumptions change. Keep runner demand separate.
+
 ### Remove a false prerequisite or duplicate job
 
 Map the produced and consumed artifacts, environmental state, privileges, concurrency keys, and required outcomes on both paths. Trace the exact workflow events and merge candidates. Remove a false edge or consolidate equivalent work while preserving necessary dependencies, reports, and a terminal required verdict. Verify with representative success, upstream failures, intentional skips, cancellation, and merge-group cases where applicable. A configured saving can be reported as jobs or edges removed. Measure time and demand from comparable runs. [GitHub required checks](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks)
