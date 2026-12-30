@@ -154,11 +154,16 @@ def score(root):
     if digest(study) != receipt["plan_sha256"]:
         raise ValueError("Plan changed")
     rows, totals = [], {}
+    # Both controls compare the same trial. Recheck all evidence on every score call.
+    checked = {}
     for pair in study["pairs"]:
         key, control = pair["case"], pair["control"]
         preferred = preference(root, pair["orders"], receipt["packets"])
         status = {}
         for arm in ("candidate", control):
+            if (key, arm) in checked:
+                status[arm] = checked[key, arm]
+                continue
             summary = receipt["results"][key][arm]
             complete = summary["complete"]
             result = summary
@@ -187,6 +192,7 @@ def score(root):
                 status[arm] = "pass"
             else:
                 status[arm] = "unknown"
+            checked[key, arm] = status[arm]
         outcome = preferred if all(s == "pass" for s in status.values()) else "unresolved"
         rows.append({"case": key, "control": control, "preference": preferred, "checks": status, "outcome": outcome})
         totals.setdefault(control, Counter())[outcome] += 1

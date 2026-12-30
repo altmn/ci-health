@@ -155,20 +155,29 @@ class SkillEvaluationTests(unittest.TestCase):
         self.assertTrue(all(row["status"] == "pending" for row in result["behavior_dimensions"].values()))
 
     def test_preparation_keeps_expectations_outside_agent_workspace(self):
+        prefix = ".agents/skills/"
+        expected = {
+            f"{prefix}{name}/{path.relative_to(source).as_posix()}": evaluations.sha256(path.read_bytes())
+            for name, source in evaluations.SKILLS.items()
+            for path in source.rglob("*")
+            if path.is_file() and "__pycache__" not in path.parts and path.suffix != ".pyc"
+        }
+        for name in evaluations.SKILLS:
+            self.assertIn(f"{prefix}{name}/SKILL.md", expected)
         for case in evaluations.load_cases():
             with self.subTest(case=case["id"]):
                 workspace, staged, before = evaluations.prepare_case(case, self.directory / case["id"])
-                for name, source in evaluations.SKILLS.items():
-                    copy = staged.with_name(name)
-                    self.assertEqual((copy / "SKILL.md").read_bytes(), (source / "SKILL.md").read_bytes())
-                    for resource in source.rglob("*"):
-                        if resource.is_file() and "__pycache__" not in resource.parts and resource.suffix != ".pyc":
-                            relative = resource.relative_to(source)
-                            self.assertEqual((copy / relative).read_bytes(), resource.read_bytes())
+                self.assertEqual(staged, workspace / prefix / "ci-health")
+                # Use one independent workspace read for file identity and disclosure checks.
+                contents = {path.relative_to(workspace).as_posix(): path.read_bytes()
+                            for path in workspace.rglob("*") if path.is_file() and ".git" not in path.parts}
+                actual = {name: evaluations.sha256(data) for name, data in contents.items() if name.startswith(prefix)}
+                self.assertEqual(actual, expected)
+                self.assertEqual({name: row["sha256"] for name, row in before.items() if name.startswith(prefix)}, expected)
                 for name, content in case["files"].items():
-                    self.assertEqual((workspace / name).read_text(), content)
+                    self.assertEqual(contents[name], content.encode())
                     self.assertEqual(before[name]["sha256"], evaluations.sha256(content.encode()))
-                all_text = "\n".join(path.read_text() for path in workspace.rglob("*") if path.is_file() and ".git" not in path.parts)
+                all_text = "\n".join(data.decode() for data in contents.values())
                 for check in case["review_checks"]:
                     self.assertNotIn(check, all_text)
                 self.assertNotIn("review_checks", all_text)
@@ -216,15 +225,26 @@ class SkillEvaluationTests(unittest.TestCase):
         message = {"type": "agent_message", "text": "Synthetic final response", "phase": "final_answer"}
         final = {"type": "item.completed", "item": message}
         progress = {"type": "item.completed", "item": {**message, "phase": "commentary"}}
+        # Exercise parsing boundaries directly. Keep process and receipt checks for each CLI outcome.
+        for name, content, events in [
+            ("empty", b"", [started, completed]),
+            ("blank", b" \n\t", [started, completed]),
+            ("invalid", b"\xff", [started, completed]),
+            ("progress", None, [started, progress, completed]),
+            ("ambiguous", None, [started, final, final, completed]),
+        ]:
+            with self.subTest(case=name):
+                path = self.directory / name
+                if content is not None:
+                    path.write_bytes(content)
+                trace = "\n".join(map(json.dumps, events))
+                self.assertEqual(evaluations.answer_evidence(path, trace, complete=True),
+                                 {"source": None, "sha256": None})
+
         rows = [
             ("file", b"Ordinary answer\n", [started, completed], "answer.md", True),
             ("missing", None, [started, completed], None, True),
-            ("empty", b"", [started, completed], None, True),
-            ("blank", b" \n\t", [started, completed], None, True),
-            ("invalid", b"\xff", [started, completed], None, True),
             ("trace", None, [started, progress, final, completed], "trace.jsonl", True),
-            ("progress", None, [started, progress, completed], None, True),
-            ("ambiguous", None, [started, final, final, completed], None, True),
             ("truncated", b"Answer", [started, final], "answer.md", False),
         ]
         run, popen = subprocess.run, subprocess.Popen
