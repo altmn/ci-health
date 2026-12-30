@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.1 - 2026-12-30
+
+- Require both Python lanes to match a reviewed inventory of test methods and evaluation cases. Reject partial or skipped execution.
+- Validate each skill’s active invocation policy and default prompt before packaging. Comments cannot mask an incorrect setting.
+- Keep validation for each merged commit independent and cancel superseded pull request runs. Document the active GitHub-managed CodeQL scans and retire the disabled workflow.
+- Reduce repeated fixture setup, file scans and packaging work. The three skill workflows and collector 0.3.1 are unchanged.
+
 ## 0.7.0 - 2026-12-30
 
 - Comprehensive audits now screen 18 orchestration checks, 48 execution checks and seven cross-cutting risks. Reports account for findings, exclusions and unresolved checks.
