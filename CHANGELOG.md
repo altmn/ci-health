@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.3 - 2026-12-30
+
+- Make the comparison helper’s relative import visible to CodeQL by declaring the scripts package and removing the interpreter line from the nonexecutable helper. Keep both direct and module invocation.
+- Preserve managed extended scanning for Python and GitHub Actions. All three skills and collector 0.3.1 are unchanged.
+
 ## 0.7.2 - 2026-12-30
 
 - Prepare a clean release in isolation while GitHub finishes scanning. Make the package available for publication only after verifying the reviewed archive, merge and hosted checks.

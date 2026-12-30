@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Opt-in, preregistered skill comparison with blinded answer review and private evidence."""
 
 import argparse
