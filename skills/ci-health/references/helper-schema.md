@@ -75,7 +75,7 @@ The helper does not overwrite these files; it does not make them filesystem-immu
 
 | Field | Meaning |
 |---|---|
-| `collector_version` | Helper release version, currently `0.2.0` |
+| `collector_version` | Helper release version, currently `0.3.0` |
 | `definitions` | Metric contract; `run-created-cohort-demand/v1` |
 | `cohort` | `run-created-half-open-all-observed-attempts` |
 | `repository`, `host`, `api_version` | Explicit API target and version |
@@ -178,7 +178,17 @@ Evidence is supplied by the investigator, not inferred from PR titles or branch 
 
 Each field is optional for ordinary summarization. Run IDs outside the capture are rejected. Hashes must be full hexadecimal hashes (40/64 characters for the tested Git SHA, 64 for a SHA-256 manifest). `tested_sha` should come from the actual checkout; `test_manifest_sha256` should identify a canonical inventory of test/project/runtime/platform inputs. Pair labels are investigator declarations, not proof that hidden dependencies, environment or quality were equivalent.
 
-Use `compare --paired` only for controlled replay. Within every stratum, both sides need identical unique pair-key sets and matching nonempty tested SHA/test-manifest hash. Missing pairs or incompatible evidence reject the paired comparison. Per-metric differences include expected/observed/missing pair counts and a `supported` flag; missing metric values or incompatible cost currency never produce a complete paired estimate. No significance test or automatic causal conclusion is made.
+Use `compare --paired` for controlled replay. Each stratum requires identical unique pair-key sets and matching nonempty tested SHA and test-manifest hash per pair. Review three outputs together.
+
+| Field | Interpretation |
+|---|---|
+| `paired_outcomes` | Counts of each before → after transition, overall and by stratum. Missing conclusions appear as `unknown`. Changes can cancel out in the marginal outcome totals. |
+| `paired_differences` | Candidate minus baseline demand for every matched pair, including adverse outcomes and all attempts. |
+| `successful_pairs` | Included and excluded counts plus `differences` for pairs with final workflow success and at least one observed job execution on both sides. A subset may omit entire strata. |
+
+For each metric, `supported` means all expected pairs in that view have comparable values. Check `n`, `expected_pairs` and `missing_pairs`. Partial delta distributions describe only observed pairs. The two arm means remain null if any pair lacks that metric or currencies differ for cost. Unpaired comparisons leave the three paired views null.
+
+Verify first-pass outcomes, required test execution and valid reuse independently. A green workflow can hide a missing shard or a retry. Neither paired view establishes equivalent coverage or faster feedback.
 
 ## Comparison contract
 

@@ -37,6 +37,8 @@ For each distribution retain raw observations, population and outcome filter, co
 
 Failed, cancelled, skipped, and incomplete work need separate populations. Include known consumption in total demand, but do not score cancellation as completed successful feedback. A cancelled interval is censored for successful-completion analysis. Missing timestamps are unknown, not zero. An SLO denominator must include eligible candidates that have exceeded the deadline without a verdict; document supersession policy and rate.
 
+For matched replays, inspect [paired outcome transitions](helper-schema.md#optional-workload-and-pairing-evidence) before attributing savings. If one revision starts failing and another recovers, the overall success rate can stay flat. A single job that fails after 10 seconds instead of passing after 120 consumes 110 fewer runner-seconds. Its time to success remains unknown. Report full demand alongside the size and composition of the successful subset.
+
 ## Delivery clocks and acceptance
 
 Name both endpoints before comparing latency. Candidate push/event → required verdict measures PR feedback; protected push/merge → last required live smoke and identity check measures staging readiness. If the requirement is a sealed release, follow the publisher through actual publication and verify the source-bound artifact. For GitHub releases, retain the release API's `published_at` and release/asset identity rather than substituting a tag, draft creation, preparation completion, or workflow finish. [Release API](https://docs.github.com/en/rest/releases/releases#get-a-release)

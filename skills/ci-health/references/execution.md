@@ -73,6 +73,8 @@ For divisible work `W`, setup `s`, `n` equal shards and `c` usable slots: servic
 
 ## Test signal and selection: E25–E34
 
+For ordering-sensitive failures, retain the exact failing schedule before perturbing it. See [seeded replay](replay.md) for gate events and limits on reproducing real concurrency.
+
 | ID / symptom | Establish cause; reject misleading explanations | Remedy and validation |
 |---|---|---|
 | **E25 Flakes/retry tax** | Preserve original failure; hold code/environment fixed and vary order, seed, workers or external state. Classify product, test, infrastructure or unknown. | Repair isolation, synchronization and cleanup; bound and count retries. A nondeterministic product defect is not a false alarm. [pytest causes](https://docs.pytest.org/en/stable/explanation/flaky.html) |

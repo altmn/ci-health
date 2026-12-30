@@ -146,6 +146,8 @@ Repair valuable flaky tests. Quarantine is an explicit temporary exception with 
 
 ## Negative gate cases
 
+Use [seeded gate replay](replay.md) to exercise adverse report orders and positive controls against an isolated consumer. Pair a plausible false green with a legitimate pass and verify the [independent challenge](inspection.md#challenge-consequential-changes) reaches the decision boundary.
+
 The aggregate must inspect actual prerequisite outcomes and expected inventory, not merely whether a reporting job ran.
 
 | Condition | Required aggregate behavior |

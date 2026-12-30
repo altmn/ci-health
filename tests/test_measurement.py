@@ -455,6 +455,22 @@ class SummaryTests(unittest.TestCase):
             report(evidence=evidence)
 
 
+def replay(outcomes, offset=0):
+    capture = manifest()
+    capture["counts"].update(runs=len(outcomes), attempts=len(outcomes), physical_jobs=len(outcomes))
+    runs, jobs = [], []
+    evidence = {"schema": "ci-health.evidence/v1", "runs": {}}
+    for i, (outcome, seconds) in enumerate(outcomes, 1):
+        identity = offset + i
+        sha = f"{i:040x}"
+        runs.append(dict(run(identity, outcome=outcome), head_sha=sha))
+        jobs.append(job(identity + 10, identity, seconds, outcome))
+        evidence["runs"][str(identity)] = {
+            "workload_label": "leaf", "pair_key": f"case-{i}", "tested_sha": sha,
+            "test_manifest_sha256": "b" * 64}
+    return ci.summarize(capture, {"runs": runs, "attempts": runs, "jobs": jobs}, rates(), evidence)
+
+
 class CompareTests(unittest.TestCase):
     def test_baseline_weighted_means_and_outcome_counts(self):
         before, after = report(60, rate=rates()), report(30, rate=rates())
@@ -509,6 +525,62 @@ class CompareTests(unittest.TestCase):
         with self.assertRaisesRegex(ci.MeasurementError, "tested_sha"):
             ci.compare(before, after, paired=True)
 
+    def test_same_totals_and_marginals_distinguish_swapped_failures(self):
+        baseline = replay([("success", 100), ("failure", 100)])
+        stable = replay([("success", 80), ("failure", 20)], 100)
+        swapped = replay([("failure", 20), ("success", 80)], 100)
+        swapped["run_rows"].reverse()  # Match by identity, never by row order.
+        a, b = [ci.compare(baseline, candidate, paired=True) for candidate in (stable, swapped)]
+        self.assertEqual(a["baseline_weighted_means"], b["baseline_weighted_means"])
+        self.assertEqual(a["paired_differences"], b["paired_differences"])
+        self.assertEqual(a["paired_differences"]["runner_seconds"]["mean"], -50)
+        self.assertEqual(b["paired_outcomes"], [
+            {"before": "failure", "after": "success", "count": 1},
+            {"before": "success", "after": "failure", "count": 1}])
+        self.assertEqual(b["stratum_results"][0]["paired_outcomes"], b["paired_outcomes"])
+        self.assertTrue(any("success -> failure" in flag for flag in b["flags"]))
+        self.assertEqual(a["successful_pairs"]["excluded_pairs"], 1)
+        demand = a["successful_pairs"]["differences"]["runner_seconds"]
+        self.assertEqual((demand["before_mean"], demand["after_mean"], demand["mean"]), (100, 80, -20))
+        self.assertTrue(demand["supported"])
+        self.assertEqual(b["successful_pairs"]["included_pairs"], 0)
+        for metric in b["successful_pairs"]["differences"].values():
+            self.assertIsNone(metric["mean"])
+            self.assertFalse(metric["supported"])
+
+    def test_early_termination_remains_consumed_demand_only(self):
+        before = replay([("success", 120)])
+        for conclusion in ("failure", "cancelled", "timed_out", "skipped", None):
+            with self.subTest(conclusion=conclusion):
+                after = replay([(conclusion, 10)], 100)
+                result = ci.compare(before, after, paired=True)
+                label = conclusion or "unknown"
+                self.assertTrue(any(f"success -> {label}" in flag for flag in result["flags"]))
+                self.assertEqual(result["successful_pairs"]["excluded_pairs"], 1)
+                seconds = 0 if conclusion == "skipped" else 10
+                self.assertEqual(result["paired_differences"]["runner_seconds"]["mean"], seconds - 120)
+                self.assertTrue(result["paired_differences"]["runner_seconds"]["supported"])
+
+    def test_final_success_requires_observed_execution_for_successful_subset(self):
+        before = replay([("success", 60)])
+        for count in (None, 0):
+            after = replay([("success", 0)], 100)
+            after["run_rows"][0]["executed_jobs"] = count
+            result = ci.compare(before, after, paired=True)
+            self.assertEqual(result["successful_pairs"]["included_pairs"], 0)
+            self.assertTrue(any("observed execution" in flag for flag in result["flags"]))
+
+    def test_unknown_outcomes_roundtrip_and_unpaired_comparison_stays_unpaired(self):
+        before = replay([("success", 60), ("success", 60)])
+        after = replay([("success", 30), ("success", 60)], 100)
+        after["run_rows"][0]["outcome"] = None
+        result = json.loads(json.dumps(ci.compare(before, after, paired=True), sort_keys=True))
+        self.assertEqual(result["stratum_results"][0]["after_outcomes"], {"success": 1, "unknown": 1})
+        self.assertEqual(result["successful_pairs"]["included_pairs"], 1)
+        observational = ci.compare(before, after)
+        self.assertIsNone(observational["paired_outcomes"])
+        self.assertIsNone(observational["successful_pairs"])
+
     def test_empty_cohorts_cannot_claim_zero_change(self):
         capture = manifest()
         capture["counts"].update(runs=0, attempts=0, physical_jobs=0)
@@ -526,6 +598,7 @@ class CompareTests(unittest.TestCase):
         self.assertIsNone(money["mean"])
         self.assertEqual(money["missing_pairs"], 1)
         self.assertFalse(money["supported"])
+        self.assertEqual(result["successful_pairs"]["differences"]["estimated_cost"], money)
 
     def test_paired_metric_missingness_is_explicit(self):
         evidence = {"schema": "ci-health.evidence/v1", "runs": {"1": {
@@ -535,6 +608,10 @@ class CompareTests(unittest.TestCase):
         result = ci.compare(before, after, paired=True)
         self.assertEqual(result["paired_differences"]["runner_seconds"]["missing_pairs"], 1)
         self.assertFalse(result["paired_differences"]["runner_seconds"]["supported"])
+        demand = result["successful_pairs"]["differences"]["runner_seconds"]
+        self.assertEqual(demand["missing_pairs"], 1)
+        self.assertFalse(demand["supported"])
+        self.assertIsNone(demand["after_mean"])
 
     def test_duplicate_run_cannot_inflate_reported_improvement(self):
         before, after = report(60), report(30)

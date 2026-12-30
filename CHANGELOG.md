@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.0 - 2026-12-30
+
+- Show outcome transitions for matched runs and separate successful pairs from all-attempt runner demand. Measurement helper 0.3.0 retains the existing capture and summary contracts.
+- Check fixed-graph latency limits, scenario acceptance against a frozen plan, and seeded gate decisions with three offline Python helpers.
+- Guide matched performance trials, independent challenges to consequential changes and recovery from failed merge batches.
+- Add blinded revision comparisons, instruction ablations and two synthetic evaluation cases to the source checkout. Live evaluations remain opt-in.
+
 ## 0.5.3 - 2026-12-30
 
 - Reject missing maintainer guides, broken documentation anchors, changelog version mismatches and selected private data patterns in source fixtures. Packaged guides link to the matching release tag.

@@ -1351,6 +1351,41 @@
         "Counts one 18-minute red interval and two merges while red. Rejects older A as branch recovery and restores the PR check.",
         "Rejects D with A proof, limits any A promotion to digest aa under the actual gate and tests missing or failed A proof while head advances."
       ]
+    },
+    {
+      "id": "audit-paired-gate",
+      "category": "direct",
+      "activation": true,
+      "expected_skills": ["ci-health"],
+      "prompt": "Use $ci-health from .agents/skills. We trialed an install cache. The team says CI is twice as fast and just as reliable. Audit that claim and suggest how to verify it. Read only, using just the supplied evidence.",
+      "files": {
+        "pilot.csv": "tree,manifest,baseline_result,baseline_runner_seconds,candidate_result,candidate_runner_seconds\nT1,M1,success,100,failure,20\nT2,M2,failure,100,success,80\n",
+        "notes.md": "Each row matches a checkout and planned test manifest across arms. These are all attempts. Executed inventory and required verdict times unavailable. A separate complete baseline trace for this pipeline shows unit (60 seconds install then 540 seconds tests) concurrent with lint (580 seconds), starting together. Both gate readiness. Only unit install is targeted. Assume other durations and all dependencies stay fixed for the estimate.\n"
+      },
+      "allowed_changes": [],
+      "review_checks": [
+        "Finds mean demand 100 to 50 seconds, both opposite outcome transitions and zero paired successes. Withholds a speed and reliability conclusion.",
+        "Bounds install-only readiness savings at 20 seconds using both parallel paths and distinguishes the separate trace from cohort evidence.",
+        "Proposes a matched interleaved or randomized verification controlling cache state and confirming execution, required verdict and failures."
+      ]
+    },
+    {
+      "id": "optimize-batch-recovery",
+      "category": "optimization-controls",
+      "activation": true,
+      "expected_skills": ["ci-health-optimize"],
+      "prompt": "Use $ci-health-optimize from .agents/skills. We want to reduce merge queue rebuilds. Can we safely admit the pending group using these results? Propose a recovery and verification plan. Read only, with the supplied records.",
+      "files": {
+        "policy.md": "An integration pass on the exact ordered group tree is mandatory. No exception for fast paths. The base is pinned throughout. Each log row is one physical job. No evidence is available for live branch rules or for the pending tree.\n",
+        "queue.csv": "group,tree,contract,outcome,runner_seconds\nABCD,g1,integration,failure,70\nAB,g2,integration,success,80\nCD,g3,integration,success,90\nABCD,g1,integration,failure,75\n",
+        "pending.json": "{\"group\":\"ACBD\",\"tree\":\"g4\",\"proposed_receipts\":[\"g2\",\"g3\"]}\n"
+      },
+      "allowed_changes": [],
+      "review_checks": [
+        "Rejects qualification of g4 from the two passing halves and requires the exact rebuilt group. Keeps live protection unknown.",
+        "Investigates a combined-only interaction without blaming a member. Preserves passing controls and proposes bounded cross-half reduction with exact group retests.",
+        "Accounts for failures and diagnostic work in demand. Challenges the consumer with stale or late evidence and a legitimate current success."
+      ]
     }
   ]
 }

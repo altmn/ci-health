@@ -15,6 +15,8 @@ Never compare activity totals from one arm against cohort totals from another. K
 
 ### Scenario acceptance ledger
 
+For structured observations, use the [offline acceptance checker](acceptance.md). Freeze the required rows before collecting results. Confirm the contract covers the requested routes and that the receipts are authentic. A checker can only assess supplied rows.
+
 Keep one durable ledger for the user's explicit targets across audit, optimization, preflight, shipping and agent handoffs. Reuse its rows after stable inspection; refresh affected rows after changes to source, policy, toolchain or inputs. Do not replace the original target with the latest easy-to-measure stage.
 
 | Scenario/event | Candidate and conditions | Required proof and endpoint | Observation | Status and closure |
@@ -37,6 +39,8 @@ Report actual slack to the explicit target and the remaining downstream work. A 
 | Production pilot or representative arrival trace | Effect on backlog, prioritization, autoscaling and required-verdict latency | Causal attribution if traffic, scope or infrastructure also changed |
 
 Pair equivalent revisions/workloads. Interleave or randomize execution order; block by runner class, platform, cache state and workload size. Prevent one arm's cache writes from silently warming the other. Record tool/image/dependency drift. For coupled changes, report the bundle rather than inventing separate effects. [NIST paired observations](https://www.itl.nist.gov/div898/handbook/prc/section3/prc311.htm), [NIST randomized blocks](https://www.itl.nist.gov/div898/handbook/pri/section3/pri332.htm)
+
+For example, alternate baseline A and candidate B as A₁ B₁ B₂ A₂ on one matched block, then reverse the starting arm across blocks. Give each repeat its own pair key. With valid comparable completions of 102, 91, 93 and 104 seconds, the matched differences are −11 and −11 seconds. Count this as one block for drift analysis. Verify the timed region executed the intended work using counters, inventory and output checks. If B₂ fails early, retain its demand and A₂ → B₂ transition, exclude that pair from successful timing and investigate before acceptance. Inspect [paired comparisons](helper-schema.md#optional-workload-and-pairing-evidence) and the [latency bound](optimization.md#bound-the-plausible-saving) together.
 
 Include leaf changes, shared-code changes, lockfiles, test-only changes, global configuration, full/release validation, cold caches, platform-heavy work and peak periods. Keep new workload classes separate if no baseline counterpart exists.
 
