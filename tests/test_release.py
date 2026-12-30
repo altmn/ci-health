@@ -185,7 +185,7 @@ class ReleaseTests(unittest.TestCase):
                 entrypoint.write_text(original)
                 metadata = self.root / skill_root / "agents/openai.yaml"
                 original = metadata.read_text()
-                metadata.write_text(f'interface:\n  default_prompt: "Use ${name}-other"\npolicy:\n  allow_implicit_invocation: true\n')
+                metadata.write_text(original.replace(f"${name}", f"${name}-other") + f"# Use ${name}\n")
                 with self.assertRaisesRegex(release.ReleaseError, f"invocation metadata: {name}"):
                     release.validate(self.root)
                 metadata.write_text(original)
@@ -197,12 +197,12 @@ class ReleaseTests(unittest.TestCase):
                 original = path.read_text()
                 expected = 'false' if name == 'ci-health-preflight' else 'true'
                 opposite = 'true' if expected == 'false' else 'false'
-                self.assertIn('allow_implicit_invocation: ' + expected, original)
-                path.write_text(original.replace('allow_implicit_invocation: ' + expected,
-                                                 'allow_implicit_invocation: ' + opposite))
+                bad = f"allow_implicit_invocation: {opposite}  # formerly allow_implicit_invocation: {expected}"
+                path.write_text(original.replace(f"allow_implicit_invocation: {expected}", bad))
                 try:
-                    with self.assertRaisesRegex(release.ReleaseError, 'invocation metadata'):
-                        release.validate(self.root)
+                    with self.assertRaisesRegex(release.ReleaseError, f"invocation metadata: {name}"):
+                        release.build(self.root)
+                    self.assertFalse((self.root / "dist").exists())
                 finally:
                     path.write_text(original)
 
@@ -259,6 +259,35 @@ class ReleaseTests(unittest.TestCase):
     def test_clean_release_requires_git_provenance(self):
         with self.assertRaises(release.ReleaseError):
             release.build(self.root, require_clean=True)
+
+
+class InvocationTests(unittest.TestCase):
+    def test_only_unambiguous_fields_determine_prompt_and_policy(self):
+        name = "ci-health-preflight"
+        interface = ('interface:  # heading\n'
+                     '  display_name: "Use $ci-health-preflight"\n'
+                     '  short_description: "CI #1"\n'
+                     '  default_prompt: "Use $ci-health-preflight."\n')
+        policy = "policy:\n  allow_implicit_invocation: false\n"
+        commented = policy.replace("false", "false  # formerly allow_implicit_invocation: true")
+        release.validate_invocation(name, commented + interface)
+        for invalid in (
+            interface + policy.replace("false", "true"),
+            interface + policy.replace("false", '"false"'),
+            interface + policy.replace("false", "falsehood"),
+            interface + policy.replace("allow", "# allow"),
+            interface + policy.replace("policy:\n", ""),
+            interface + policy + "  allow_implicit_invocation: true\n",
+            interface + policy + policy,
+            interface + '  default_prompt: "Use $ci-health"\n' + policy,
+            interface.replace("Use $ci-health-preflight.", "Use $ci-health.") + policy,
+            interface.replace("Use $ci-health-preflight.", "Use $$ci-health-preflight.") + policy,
+            interface.replace("default_prompt:", "# default_prompt:") + policy,
+            interface + policy + "# comment\u0085  allow_implicit_invocation: true\n",
+            interface + policy + "---\n" + interface + policy,
+        ):
+            with self.subTest(metadata=invalid), self.assertRaisesRegex(release.ReleaseError, name):
+                release.validate_invocation(name, invalid)
 
 
 if __name__ == "__main__":

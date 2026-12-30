@@ -113,6 +113,40 @@ def local_links(root: Path, path: Path, members: set[str] | None = None) -> None
             raise ReleaseError(f"missing Markdown anchor in {path.relative_to(root)}: {target}")
 
 
+def validate_invocation(name: str, text: str) -> None:
+    """Accept only our two YAML mappings, simple quoted strings and literal booleans."""
+    fields = {
+        "interface": r'  (display_name|short_description|default_prompt): +"([^"\\]+)"',
+        "policy": r"  (allow_implicit_invocation): +(true|false)",
+    }
+    error = f"inconsistent skill invocation metadata: {name}"
+    sections = set()
+    section = None
+    values = {}
+    for number, line in enumerate(text.split("\n"), 1):
+        if not line.isprintable():
+            raise ReleaseError(f"{error} at line {number}")
+        line = line.rstrip(" ")
+        if not line or line.lstrip(" ").startswith("#"):
+            continue
+        if header := re.fullmatch(r"(interface|policy):(?: +#.*)?", line):
+            section = header[1]
+            if section in sections:
+                raise ReleaseError(f"{error} (duplicate {section})")
+            sections.add(section)
+            continue
+        field = section and re.fullmatch(fields[section] + r"(?: +#.*)?", line)
+        if not field or field[1] in values:
+            raise ReleaseError(f"{error} at line {number} (unsupported or duplicate field)")
+        values[field[1]] = field[2]
+
+    implicit = "false" if name == "ci-health-preflight" else "true"
+    if values.get("allow_implicit_invocation") != implicit:
+        raise ReleaseError(f"{error} (policy.allow_implicit_invocation must be {implicit})")
+    if re.findall(r"(?<![\w$-])\$[\w-]+", values.get("default_prompt", "")) != [f"${name}"]:
+        raise ReleaseError(f"{error} (check interface.default_prompt)")
+
+
 def validate(root: Path = ROOT) -> dict:
     for guide in SOURCE_GUIDES:
         if not regular(root, guide).read_text(encoding="utf-8").strip():
@@ -148,10 +182,7 @@ def validate(root: Path = ROOT) -> dict:
                 or "\n---\n" not in skill or "[TODO" in skill):
             raise ReleaseError(f"invalid or unfinished skill frontmatter: {name}")
         ui = (root / skill_root / "agents/openai.yaml").read_text(encoding="utf-8")
-        invocation = rf"\${re.escape(name)}(?![A-Za-z0-9_-])"
-        implicit = "false" if name == "ci-health-preflight" else "true"
-        if not re.search(invocation, ui) or f"allow_implicit_invocation: {implicit}" not in ui:
-            raise ReleaseError(f"inconsistent skill invocation metadata: {name}")
+        validate_invocation(name, ui)
     catalog = json.loads((root / ".agents/plugins/marketplace.json").read_text(encoding="utf-8"))
     plugin = catalog["plugins"][0]
     if catalog["name"] != "ci-health-dev" or plugin["name"] != manifest["name"] or plugin["source"] != {"source": "local", "path": "./dist/local-plugin"}:
