@@ -15,7 +15,9 @@ class WorkflowTests(unittest.TestCase):
         ])
 
     def test_both_interpreters_gate_the_single_validating_build(self):
-        steps = WORKFLOW.read_text().split("\n      - name: ")[1:]
+        workflow = WORKFLOW.read_text()
+        self.assertNotRegex(workflow, r"(?m)^ +(if|continue-on-error) *:")
+        steps = workflow.split("\n      - name: ")[1:]
         commands = [line.strip() for step in steps for line in step.splitlines()
                     if line.strip().startswith(("python-version:", "run:"))]
         self.assertEqual(commands, [
