@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.0 - 2026-12-30
+
+- Comprehensive audits now screen 18 orchestration checks, 48 execution checks and seven cross-cutting risks. Reports account for findings, exclusions and unresolved checks.
+- Optimize and Preflight apply the same checks to their target or changed paths while preserving focused review and brief no-impact dispositions.
+- Added an offline coverage checker for missing, unresolved or invalid entries. The measurement collector stays at 0.3.1.
+
 ## 0.6.1 - 2026-12-30
 
 - Measurement helper 0.3.1 recognizes cancelled jobs that never acquired a runner, even when GitHub supplies reversed timestamps. Executed cancellations still contribute runner time.

@@ -29,10 +29,10 @@ RUNTIME = (
     "docs/architecture.md", "docs/validation.md", "docs/releasing.md", "docs/known-issues.md",
     "docs/getting-started.md", "docs/workflows.md", "docs/presentation.md",
     *(f"skills/{name}/{path}" for name in SKILLS for path in ("SKILL.md", "agents/openai.yaml")),
-    SKILL + "scripts/ci_health.py",
+    SKILL + "scripts/ci_health.py", SKILL + "scripts/check_coverage.py",
     SKILL + "scripts/acceptance.py", SKILL + "scripts/ceiling.py", SKILL + "scripts/replay.py",
     *(SKILL + "references/" + name + ".md" for name in (
-        "audit", "measurement", "helper-schema", "orchestration", "execution",
+        "audit", "categories", "measurement", "helper-schema", "orchestration", "execution",
         "selection-and-reuse", "experiments", "optimization", "bun-ci", "openclaw-case-study",
         "preflight-impact", "browser-work", "inspection", "acceptance", "replay")),
 )

@@ -50,7 +50,7 @@ One row per materially affected expensive family is sufficient; share common can
 | Before → after | Actual configured operations, setup/build/diagnostic/transfer multiplicity and relevant conditions |
 | Timing/resources | Serial edges, slowest group, worker/capacity/cache assumptions; demand separate from latency |
 | Protection | Distinct behavior retained, reused, or deliberately moved under existing authorization |
-| Evidence | Source-derived, discovered, profiled, observed, or missing; inspected paths and material gaps |
+| Evidence | Applicable [issue categories](categories.md), inspected paths, source or observations and material gaps |
 | Disposition and closure | Finding status, smallest remedy/check, responsible caller/owner and exact remaining fix/validation/acceptance condition |
 
 For example, a second shard can increase builds and engine installs from one to two, preserve complete membership, and leave the largest file intact. Without timings this is not a measured slowdown. If the change is proposed to meet a latency target, retain the repeated fixed cost and tail as a supported risk, then identify the needed producer/partition or hosted check. Do not conclude “no material findings; benchmark pending” while dropping that risk.

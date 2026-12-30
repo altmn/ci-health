@@ -23,7 +23,7 @@ Use [inspection coverage](../ci-health/references/inspection.md) to account for 
 
 Start with changed hunks and trace only their material CI effects through callers, workflows, task wrappers, package/lifecycle scripts, fixtures, generated inventories, and runner configuration. Workflow files need not change: a route catalog, shared helper, dependency, layout, or source-scanned content can multiply unchanged tests or preparation. Establish the old and new execution path before attributing a concern to the candidate.
 
-Check the relevant mechanisms:
+For CI-affecting changes, screen the shared [issue categories](../ci-health/references/categories.md) against the changed paths and consumers. Reconcile applicable checks and gaps before giving a disposition. Include these change-specific concerns.
 
 - Added jobs, triggers, actual project filters, nested loops, fixture scope, and repeated setup, compilation, tool/browser launches, captures, or artifact transfers. Expand configured operations; discovered test counts can conceal inner work.
 - Expensive end-to-end checks whose distinct behavior could be established at a cheaper layer, repeated assertions across equivalent states, and nonassertive demonstration screenshots or reports added to every CI run.
@@ -40,6 +40,8 @@ For each materially affected expensive execution family, retain a compact [impac
 Default to static inspection and existing local evidence. Use a small targeted check when it can resolve a material uncertainty. Do not automatically collect historical run cohorts, run full suites, start optimization experiments, or change files. Review authorization is not implementation authorization; the caller retains ownership of authorized fixes and validation.
 
 Each finding needs a changed location, before/after path, concrete impact, evidence, and the smallest useful remedy. Source-derived counts are configured work, not observed executions, timing, or savings. Unknown runtime, resource headroom, and billing remain unknown. Evaluate aggregate demand separately from the slowest valid dependency path. If an existing time target applies, retain its exact endpoint, relevant cold/fallback conditions, remaining margin if known, and the evidence needed to qualify it.
+
+For CI-affecting diffs include a compact **Category coverage** line in the disposition. Give the applicable IDs with evidence or finding references, grouped exclusions by reason and open IDs with the next check. Skip this line for no-impact copy.
 
 Return scope/candidate, findings, limitations, and an explicit disposition: **no relevant impact**, **no material finding in completed scope**, **supported risk**, **confirmed regression**, or **incomplete inspection**. Lead with **incomplete inspection** if any material path remains open, and retain supported findings and their individual statuses. Name the validation/fix/acceptance condition handed to the caller. Added justified coverage or missing telemetry alone is not a regression. A completed static review does not certify a performance target. A confirmed material regression must be resolved or explicitly accepted under the caller's rules before the next push. Supported risks follow those existing rules; advisory complexity does not automatically block. Keep a brief inherited-budget note when relevant, without attributing unchanged cost to the diff.
 
